@@ -11,13 +11,21 @@
 
 Locales/frFR.lua
 
-Core/Store.lua
 Core/Text.lua
+Core/Signature.lua
+Core/Profile.lua
+Core/Merge.lua
+Core/Store.lua
 Core/Catalog.lua
+Core/LiveData.lua
+Core/Debug.lua
 
+#@do-not-package@
 Dev/FakeData.lua
+#@end-do-not-package@
 
 Game/Items.lua
+Game/Scanner.lua
 
 UI/Theme.lua
 UI/Widgets.lua

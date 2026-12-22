@@ -222,7 +222,6 @@ function Tab.create(parent)
 
   widgets.empty = Widgets.text(widgets.recipes, "white", "CENTER")
   widgets.empty:SetPoint("CENTER")
-  widgets.empty:SetText(L.CATALOG_EMPTY)
 end
 
 function Tab.refresh()
@@ -241,6 +240,7 @@ function Tab.refresh()
   widgets.professions:SetRows(professions)
   widgets.recipes:SetRows(rows)
   widgets.empty:SetShown(#rows == 0)
+  widgets.empty:SetText(next(ns.data.recipes) and L.CATALOG_EMPTY or L.CATALOG_NO_DATA)
 
   local left
   if #rows > 0 then
@@ -248,7 +248,7 @@ function Tab.refresh()
       Text.count(#rows, L.RECIPES_ONE, L.RECIPES_MANY) .. L.SEPARATOR
       .. Text.count(ns.Catalog.countCrafters(rows), L.CRAFTERS_ONE, L.CRAFTERS_MANY))
   end
-  ns.Window.setFooter(left, Text.priceScan(L, date("*t", ns.data.pricesAt)))
+  ns.Window.setFooter(left, Widgets.priceDate())
 end
 
 -- Ouvre le catalogue depuis un autre onglet, sur un métier ou une recherche.

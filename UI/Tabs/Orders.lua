@@ -1,6 +1,6 @@
 -- Onglet Commandes : mes commandes passées et celles que j'ai reçues.
 local _, ns = ...
-local L, Widgets, Text, Items = ns.L, ns.Widgets, ns.Text, ns.Items
+local L, Widgets, Items = ns.L, ns.Widgets, ns.Items
 
 local Tab = { key = "orders" }
 
@@ -189,7 +189,7 @@ function Tab.refresh()
       :format(checked, GetMoneyString(total)))
   end
   widgets.send:SetEnabled(checked > 0)
-  ns.Window.setFooter(Text.priceScan(L, date("*t", ns.data.pricesAt)), L.ORDERS_FOOTER)
+  ns.Window.setFooter(Widgets.priceDate(), L.ORDERS_FOOTER)
 end
 
 ns.Window.addTab(Tab)

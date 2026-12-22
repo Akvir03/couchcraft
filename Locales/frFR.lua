@@ -4,7 +4,28 @@ local _, ns = ...
 ns.L = {
   ADDON_NAME = "CouchCraft",
   LOADING = "Chargement…",
-  NOT_AVAILABLE = "Cette fonction n'est pas encore disponible dans ce prototype.",
+  NOT_AVAILABLE = "Cette fonction n'est pas encore disponible.",
+
+  -- Commandes de discussion
+  HELP_TOGGLE = "/couch : ouvrir ou fermer la fenêtre",
+  HELP_DEBUG = "/couch debug : état des données enregistrées",
+  HELP_DEMO = "/couch demo : afficher ou quitter les données fictives",
+  DEMO_ON = "Données fictives affichées. Refais /couch demo pour revenir à tes métiers.",
+  DEMO_OFF = "Tes vraies données sont affichées.",
+  DEBUG_FORMAT = "Format %d",
+  DEBUG_CHARACTER = "%s : signature %s, modifiée le %s",
+  DEBUG_PROFESSION = "   %s %s : ",
+  DEBUG_NOT_SCANNED = "jamais scanné",
+  DEBUG_SCANNED = ", scan %s",
+  DEBUG_NO_SCAN = "Aucun scan depuis la connexion",
+  DEBUG_LAST_SCAN = "Dernier scan (%s) : %s",
+  DEBUG_LEARNED = ", connues : %d sur %d",
+  SCAN_RESULT_changed = "fiche mise à jour",
+  SCAN_RESULT_same = "aucun changement",
+  SCAN_RESULT_foreign = "métier d'un autre joueur, ignoré",
+  SCAN_RESULT_unknown = "métier absent de ta liste, ignoré",
+  SCAN_RESULT_empty = "liste vide, ignorée",
+  SCAN_RESULT_notReady = "liste jamais prête, rouvre le métier",
 
   -- Onglets
   TAB_CATALOG = "Catalogue",
@@ -28,6 +49,7 @@ ns.L = {
   AGO_DAYS = "Il y a %d j",
   UNKNOWN_PRICE = "—",
   SEPARATOR = " ·  ", -- deux espaces : la police fine du jeu colle le point au mot suivant
+  PRICE_NONE = "Prix HdV : pas encore disponibles",
   PRICE_SCAN = "Prix HdV : scan Auctionator du %d %s à %02d:%02d",
   MONTHS = { "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc." },
 
@@ -50,6 +72,7 @@ ns.L = {
   ORDER = "Commander",
   CATALOG_FOOTER = "%s : %s",
   CATALOG_EMPTY = "Aucune recette ne correspond à ta recherche.",
+  CATALOG_NO_DATA = "Ouvre tes métiers en jeu pour remplir le catalogue.",
   TOOLTIP_CRAFTERS = "CouchCraft : %s",
 
   -- Mes métiers
@@ -108,6 +131,7 @@ ns.L = {
   MEMBERS_ONE = "%d membre avec l'addon",
   MEMBERS_MANY = "%d membres avec l'addon",
   LAST_SYNC = "Dernière synchro : %s",
+  NEVER_SYNCED = "Aucune synchro pour l'instant",
 
   -- Options
   SECTION_SHARING = "Partage",

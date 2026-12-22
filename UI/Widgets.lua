@@ -93,6 +93,12 @@ function Widgets.setSeen(text, member)
   end
 end
 
+-- Date des prix de l'Hôtel des ventes, pour le pied de la fenêtre
+function Widgets.priceDate()
+  if not ns.data.pricesAt then return L.PRICE_NONE end
+  return ns.Text.priceScan(L, date("*t", ns.data.pricesAt))
+end
+
 function Widgets.money(copper)
   return copper and GetMoneyString(copper) or L.UNKNOWN_PRICE
 end

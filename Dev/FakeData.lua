@@ -1,4 +1,4 @@
--- Données fictives du prototype. Les objets existent (infobulles natives), mais les
+-- Données fictives de /couch demo, absentes du paquet publié. Les objets existent (infobulles natives), mais les
 -- personnages, les prix et certaines quantités sont inventés.
 local _, ns = ...
 
@@ -7,9 +7,7 @@ local GOLD, SILVER = 10000, 100
 
 local ALCHEMY, SMITHING, TAILORING, ENCHANTING = 171, 164, 197, 333
 local ENGINEERING, LEATHERWORKING, COOKING, FIRST_AID = 202, 165, 185, 129
-local HERBALISM, MINING, SKINNING = 182, 186, 393
-
-ns.GATHERING = { [HERBALISM] = true, [MINING] = true, [SKINNING] = true, [356] = true }
+local HERBALISM, MINING = 182, 186
 
 local recipes = {}
 

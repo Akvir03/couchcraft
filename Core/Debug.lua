@@ -1,0 +1,50 @@
+-- Texte de /couch debug. Module pur, sans API du jeu.
+local _, ns = ...
+local L, Text = ns.L, ns.Text
+
+local Debug = {}
+ns.Debug = Debug
+
+local function size(source)
+  local count = 0
+  for _ in pairs(source) do count = count + 1 end
+  return count
+end
+
+local function describeProfession(entry, record, formatDate)
+  local line = L.DEBUG_PROFESSION:format(entry.name, L.LEVEL_VALUE:format(entry.level, entry.maxLevel))
+  if not entry.recipes then return line .. L.DEBUG_NOT_SCANNED end
+  line = line .. Text.count(#entry.recipes, L.RECIPES_ONE, L.RECIPES_MANY)
+  local scannedAt = record and record.scans and record.scans[entry.skillLine]
+  return scannedAt and line .. L.DEBUG_SCANNED:format(formatDate(scannedAt)) or line
+end
+
+local function describeScan(scan, formatDate)
+  if not scan then return L.DEBUG_NO_SCAN end
+  local result = L["SCAN_RESULT_" .. scan.result]
+  if scan.learned then result = result .. L.DEBUG_LEARNED:format(scan.learned, scan.total) end
+  return L.DEBUG_LAST_SCAN:format(formatDate(scan.at), result)
+end
+
+-- formatDate(date) : texte d'une date du serveur
+function Debug.lines(db, lastScan, formatDate)
+  local lines = {
+    table.concat({
+      L.DEBUG_FORMAT:format(db.version),
+      Text.count(size(db.characters), L.CHARACTERS_ONE, L.CHARACTERS_MANY),
+      Text.count(size(db.recipes), L.RECIPES_ONE, L.RECIPES_MANY),
+    }, L.SEPARATOR),
+  }
+  local names = {}
+  for name in pairs(db.characters) do names[#names + 1] = name end
+  table.sort(names)
+  for _, name in ipairs(names) do
+    local profile = db.characters[name]
+    lines[#lines + 1] = L.DEBUG_CHARACTER:format(name, profile.signature, formatDate(profile.updatedAt))
+    for _, entry in ipairs(ns.Profile.list(profile)) do
+      lines[#lines + 1] = describeProfession(entry, db.mine[name], formatDate)
+    end
+  end
+  lines[#lines + 1] = describeScan(lastScan, formatDate)
+  return lines
+end

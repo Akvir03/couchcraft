@@ -182,7 +182,8 @@ function Tab.refresh()
   widgets.list:SetRows(rows)
   ns.Window.setFooter(
     Text.count(withAddon, L.MEMBERS_ONE, L.MEMBERS_MANY) .. L.SEPARATOR .. L.MANY_ONLINE:format(online),
-    L.LAST_SYNC:format(Text.ago(L, GetServerTime(), ns.data.lastSync)))
+    ns.data.lastSync and L.LAST_SYNC:format(Text.ago(L, GetServerTime(), ns.data.lastSync))
+      or L.NEVER_SYNCED)
 end
 
 ns.Window.addTab(Tab)

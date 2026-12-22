@@ -1,0 +1,46 @@
+local load = require("addon")
+
+local ALCHEMY, FORGE = 171, 164
+local NOW = 1795213500
+
+describe("Debug.lines", function()
+  local ns, db
+
+  local function lines(lastScan)
+    return ns.Debug.lines(db, lastScan, function(at) return "t" .. (at - NOW) end)
+  end
+
+  before_each(function()
+    ns = load("Locales/frFR.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua",
+      "Core/Text.lua", "Core/Debug.lua")
+    db = ns.Store.prepare(nil, NOW)
+  end)
+
+  it("fonctionne sur une base vide", function()
+    assert.same({ "Format 1 ·  0 personnage ·  0 recette", "Aucun scan depuis la connexion" }, lines())
+  end)
+
+  it("montre signature, dates, niveaux et recettes de chaque fiche", function()
+    local profile = ns.Profile.new("MAGE")
+    ns.Profile.setLevels(profile, {
+      { skillLine = ALCHEMY, name = "Alchimie", level = 285, maxLevel = 300 },
+      { skillLine = FORGE, name = "Forge", level = 1, maxLevel = 75 },
+    }, {}, NOW)
+    ns.Profile.setRecipes(profile, ALCHEMY, { 1, 2 })
+    ns.Store.saveCharacter(db, "Ana Un", profile, NOW)
+    db.mine["Ana Un"] = { scans = { [ALCHEMY] = NOW + 7 } }
+    local signature = db.characters["Ana Un"].signature
+    assert.same({
+      "Format 1 ·  1 personnage ·  0 recette",
+      "Ana Un : signature " .. signature .. ", modifiée le t0",
+      "   Forge 1 / 75 : jamais scanné",
+      "   Alchimie 285 / 300 : 2 recettes, scan t7",
+      "Dernier scan (t7) : aucun changement, connues : 2 sur 5",
+    }, lines({ at = NOW + 7, result = "same", skillLine = ALCHEMY, learned = 2, total = 5 }))
+  end)
+
+  it("explique un scan sans résultat", function()
+    assert.equals("Dernier scan (t0) : métier d'un autre joueur, ignoré",
+      lines({ at = NOW, result = "foreign" })[2])
+  end)
+end)

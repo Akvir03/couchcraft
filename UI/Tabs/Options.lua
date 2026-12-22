@@ -45,8 +45,8 @@ local function addCheckbox(panel, label, get, set, indent, isEnabled)
 end
 
 local function addOption(panel, label, key, indent, isEnabled)
-  addCheckbox(panel, label, function() return ns.options[key] end,
-    function(checked) ns.options[key] = checked end, indent, isEnabled)
+  addCheckbox(panel, label, function() return ns.db.options[key] end,
+    function(checked) ns.db.options[key] = checked end, indent, isEnabled)
 end
 
 local function addHelp(panel, text)
@@ -79,13 +79,12 @@ end
 -- Rubriques
 ---------------------------------------------------------------------------
 local function createSharing(panel)
+  addOption(panel, L.SHARING_GUILD, "shareGuild")
   for _, group in ipairs(ns.data.groups) do
-    if group.isGuild then
-      addOption(panel, L.SHARING_GUILD, "shareGuild")
-    else
+    if not group.isGuild then
       addCheckbox(panel, L.SHARING_COMMUNITY:format(group.name),
-        function() return ns.options.shareCommunities[group.id] == true end,
-        function(checked) ns.options.shareCommunities[group.id] = checked end)
+        function() return ns.db.options.shareCommunities[group.id] == true end,
+        function(checked) ns.db.options.shareCommunities[group.id] = checked end)
     end
   end
   addHelp(panel, L.SHARING_HELP)
@@ -128,20 +127,21 @@ local function createData(panel)
       end
       return values
     end,
-    get = function() return ns.options.cleanupDays end,
-    set = function(days) ns.options.cleanupDays = days end,
+    get = function() return ns.db.options.cleanupDays end,
+    set = function(days) ns.db.options.cleanupDays = days end,
   })
   addOption(panel, L.DATA_REMOVE_LEFT, "removeLeft")
   addButton(panel, L.CLEAN_NOW, 170, ns.notAvailable)
 end
 
 local function createPrivacy(panel)
-  addOption(panel, L.PRIVACY_NO_EXTERNAL, "noExternal")
+  addCheckbox(panel, L.PRIVACY_NO_EXTERNAL, function() return ns.db.options.noExternal end,
+    function(checked) ns.Store.setNoExternal(ns.db, checked, GetServerTime()) end)
   addHelp(panel, L.PRIVACY_HELP)
 end
 
 local function createExternal(panel)
-  local function enabled() return ns.options.externalSync end
+  local function enabled() return ns.db.options.externalSync end
   addOption(panel, L.EXTERNAL_ENABLE, "externalSync")
   addHelp(panel, L.EXTERNAL_HELP)
 
@@ -163,7 +163,7 @@ local function createExternal(panel)
 
   addOption(panel, L.EXTERNAL_RELAY, "relay", 0, enabled)
   addButton(panel, L.SEND_NOW, 210, ns.notAvailable, function()
-    return ns.options.externalSync and ns.options.relay
+    return ns.db.options.externalSync and ns.db.options.relay
   end)
 end
 
@@ -211,7 +211,8 @@ function Tab.create(parent)
   end
 
   local defaults = Widgets.button(parent, L.DEFAULTS, 150, function()
-    ns.options = ns.Store.defaultOptions()
+    ns.Store.resetOptions(ns.db, GetServerTime())
+    ns.dataChanged()
     ns.MinimapButton.setShown(true)
     ns.Window.refresh()
   end)

@@ -4,8 +4,12 @@ local _, ns = ...
 local Catalog = {}
 ns.Catalog = Catalog
 
--- Coût des composants en cuivre, ou nil si un seul prix manque.
+-- Herboristerie, minage, dépeçage et pêche
+ns.GATHERING = { [182] = true, [186] = true, [393] = true, [356] = true }
+
+-- Coût des composants en cuivre, ou nil si un prix manque ou si les composants sont inconnus.
 function Catalog.cost(reagents, prices)
+  if #reagents == 0 then return nil end
   local total = 0
   for _, reagent in ipairs(reagents) do
     local price = prices[reagent.itemID]

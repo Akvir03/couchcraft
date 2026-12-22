@@ -101,6 +101,7 @@ function Window.showTab(key)
     if tab.content then tab.content:SetShown(selected) end
   end
   ns.db.window.tab = key
+  ns.loadData() -- pour des dates de scan à jour
   Window.refresh()
 end
 
