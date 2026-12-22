@@ -4,7 +4,7 @@ local L, Widgets = ns.L, ns.Widgets
 
 local Tab = { key = "options" }
 
-local LEFT, LINE = 18, 30
+local LEFT, LINE = 18, 28
 local widgets = {}
 local controls = {} -- fonctions qui remettent chaque contrôle à jour
 local selectedSection = 1
@@ -20,7 +20,7 @@ local function newPanel(parent, title)
   local panel = CreateFrame("Frame", nil, parent)
   panel:SetAllPoints()
   panel.offset = -48
-  local heading = Widgets.text(panel, "title")
+  local heading = Widgets.text(panel, "section")
   heading:SetPoint("TOPLEFT", LEFT, -16)
   heading:SetText(title)
   return panel
@@ -98,7 +98,8 @@ local function createNotifications(panel)
 end
 
 local function createDisplay(panel)
-  addOption(panel, L.DISPLAY_MINIMAP, "minimap")
+  addCheckbox(panel, L.DISPLAY_MINIMAP, function() return ns.db.minimap.shown end,
+    ns.MinimapButton.setShown)
   panel.offset = panel.offset - 10
   addDropdown(panel, L.DISPLAY_SCALE, 100, {
     values = function()
@@ -150,6 +151,7 @@ local function createExternal(panel)
   local code = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
   code:SetSize(120, 20)
   code:SetAutoFocus(false)
+  Widgets.dressEditBox(code)
   code:SetMaxLetters(16)
   code:SetPoint("LEFT", label, "RIGHT", 16, 0)
   local link = Widgets.button(panel, L.LINK, 80, ns.notAvailable)
@@ -178,8 +180,8 @@ local SECTIONS = {
 -- Construction de l'onglet
 ---------------------------------------------------------------------------
 local function createSectionRow(row)
-  Widgets.rowBackground(row)
-  row.name = Widgets.text(row, "gold")
+  Widgets.itemBackground(row)
+  row.name = Widgets.text(row, "goldSmall")
   row.name:SetPoint("LEFT", 10, 0)
   row:SetScript("OnClick", function(self)
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
@@ -190,19 +192,19 @@ end
 
 function Tab.create(parent)
   widgets.sections = Widgets.list(parent, {
-    height = 28, hideBar = true, create = createSectionRow,
+    height = 26, spacing = 2, create = createSectionRow,
     update = function(row, data)
       row.name:SetText(data.name)
-      row.selected:SetShown(data.index == selectedSection)
+      Widgets.setItemSelected(row, data.index == selectedSection)
     end,
   })
-  widgets.sections:SetPoint("TOPLEFT", 8, -64)
-  widgets.sections:SetPoint("BOTTOMLEFT", 8, 28)
+  widgets.sections:SetPoint("TOPLEFT", 12, -46)
+  widgets.sections:SetPoint("BOTTOMLEFT", 12, 30)
   widgets.sections:SetWidth(175)
 
-  local content = Widgets.inset(parent)
-  content:SetPoint("TOPLEFT", widgets.sections, "TOPRIGHT", 4, 0)
-  content:SetPoint("BOTTOMRIGHT", -8, 28)
+  local content = Widgets.panel(parent)
+  content:SetPoint("TOPLEFT", widgets.sections, "TOPRIGHT", 8, 0)
+  content:SetPoint("BOTTOMRIGHT", -12, 30)
   for _, section in ipairs(SECTIONS) do
     section.panel = newPanel(content, section.title or section.name)
     section.create(section.panel)
@@ -210,9 +212,10 @@ function Tab.create(parent)
 
   local defaults = Widgets.button(parent, L.DEFAULTS, 150, function()
     ns.options = ns.Store.defaultOptions()
+    ns.MinimapButton.setShown(true)
     ns.Window.refresh()
   end)
-  defaults:SetPoint("BOTTOMRIGHT", -24, 4)
+  defaults:SetPoint("BOTTOMRIGHT", -24, 5)
 end
 
 function Tab.refresh()

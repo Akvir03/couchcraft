@@ -19,8 +19,10 @@ Dev/FakeData.lua
 
 Game/Items.lua
 
+UI/Theme.lua
 UI/Widgets.lua
 UI/MainWindow.lua
+UI/MinimapButton.lua
 UI/Tabs/Catalog.lua
 UI/Tabs/Professions.lua
 UI/Tabs/Orders.lua

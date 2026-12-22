@@ -14,6 +14,7 @@ frame:SetScript("OnEvent", function(self, _, name)
   ns.db = CouchCraftDB
   ns.options = ns.Store.defaultOptions()
   ns.data = ns.createFakeData(GetServerTime())
+  ns.MinimapButton.setShown(ns.db.minimap.shown)
 end)
 
 SLASH_COUCHCRAFT1 = "/couch"

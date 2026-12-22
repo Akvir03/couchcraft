@@ -6,7 +6,8 @@ ns.Store = Store
 
 Store.VERSION = 1
 
-local DEFAULT_WINDOW = { width = 860, height = 560, scale = 1, tab = "catalog" }
+local DEFAULT_WINDOW = { width = 854, height = 588, scale = 1, tab = "catalog" }
+local DEFAULT_MINIMAP = { shown = true, angle = 215 } -- angle en degrés autour de la minicarte
 
 -- Réglages de l'onglet Options. Le prototype ne les garde pas d'une session à l'autre.
 local DEFAULT_OPTIONS = {
@@ -14,7 +15,6 @@ local DEFAULT_OPTIONS = {
   shareCommunities = {},
   notifyChat = true,
   notifySound = true,
-  minimap = true,
   cleanupDays = 60,
   removeLeft = true,
   noExternal = false,
@@ -53,5 +53,7 @@ function Store.prepare(saved)
   if type(db.version) ~= "number" then db.version = Store.VERSION end
   if type(db.window) ~= "table" then db.window = {} end
   fill(db.window, DEFAULT_WINDOW)
+  if type(db.minimap) ~= "table" then db.minimap = {} end
+  fill(db.minimap, DEFAULT_MINIMAP)
   return db
 end
