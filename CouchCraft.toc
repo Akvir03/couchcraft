@@ -9,23 +9,39 @@
 ## OptionalDeps: Auctionator
 ## X-License: MIT
 
+Libs/LibStub/LibStub.lua
+Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
+Libs/AceComm-3.0/ChatThrottleLib.lua
+Libs/AceComm-3.0/AceComm-3.0.lua
+Libs/LibSerialize/LibSerialize.lua
+Libs/LibDeflate/LibDeflate.lua
+
 Locales/frFR.lua
 
 Core/Text.lua
 Core/Signature.lua
 Core/Profile.lua
 Core/Merge.lua
+Core/Digest.lua
 Core/Store.lua
 Core/Catalog.lua
 Core/LiveData.lua
 Core/Debug.lua
+Core/Protocol.lua
+Core/Codec.lua
+Core/Outbox.lua
+Core/CharacterKind.lua
+Core/SyncEngine.lua
 
 #@do-not-package@
 Dev/FakeData.lua
 #@end-do-not-package@
 
 Game/Items.lua
+Game/RecipeBook.lua
 Game/Scanner.lua
+Game/Roster.lua
+Game/Sync.lua
 
 UI/Theme.lua
 UI/Widgets.lua

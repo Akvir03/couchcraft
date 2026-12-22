@@ -33,7 +33,7 @@ function Debug.lines(db, lastScan, formatDate)
       L.DEBUG_FORMAT:format(db.version),
       Text.count(size(db.characters), L.CHARACTERS_ONE, L.CHARACTERS_MANY),
       Text.count(size(db.recipes), L.RECIPES_ONE, L.RECIPES_MANY),
-    }, L.SEPARATOR),
+    }, L.CHAT_SEPARATOR),
   }
   local names = {}
   for name in pairs(db.characters) do names[#names + 1] = name end
@@ -46,5 +46,30 @@ function Debug.lines(db, lastScan, formatDate)
     end
   end
   lines[#lines + 1] = describeScan(lastScan, formatDate)
+  return lines
+end
+
+local function describeCounts(label, counts)
+  local kinds, parts = {}, {}
+  for kind in pairs(counts) do kinds[#kinds + 1] = kind end
+  table.sort(kinds)
+  for index, kind in ipairs(kinds) do parts[index] = kind .. " " .. counts[kind] end
+  return label:format(#parts > 0 and table.concat(parts, ", ") or L.DEBUG_NONE)
+end
+
+-- report : résultat de Sync.report()
+function Debug.syncLines(report, formatDate)
+  local lines = {
+    L.DEBUG_SYNC:format(Text.count(report.waiting, L.WAITING_ONE, L.WAITING_MANY),
+      report.lastSync and formatDate(report.lastSync) or L.DEBUG_NEVER),
+  }
+  for _, group in ipairs(report.groups) do
+    lines[#lines + 1] = group.ready
+      and L.DEBUG_GROUP:format(group.name, group.members, group.online, group.addon)
+      or L.DEBUG_GROUP_LOADING:format(group.name)
+  end
+  lines[#lines + 1] = describeCounts(L.DEBUG_SENT, report.sent)
+  lines[#lines + 1] = describeCounts(L.DEBUG_RECEIVED, report.received)
+  lines[#lines + 1] = describeCounts(L.DEBUG_IGNORED, report.ignored)
   return lines
 end

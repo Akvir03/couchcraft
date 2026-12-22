@@ -122,6 +122,11 @@ function Widgets.button(parent, text, width, onClick)
   return button
 end
 
+function Widgets.setCheckboxText(check, label)
+  check.Text:SetText(label)
+  check:SetHitRectInsets(0, -check.Text:GetStringWidth() - 6, 0, 0) -- le texte est cliquable aussi
+end
+
 function Widgets.checkbox(parent, label, onClick)
   local check = CreateFrame("CheckButton", nil, parent)
   check:SetSize(15, 15)
@@ -133,8 +138,7 @@ function Widgets.checkbox(parent, label, onClick)
   mark:SetSize(22, 22)
   check.Text = Widgets.text(check, "goldSmall")
   check.Text:SetPoint("LEFT", check, "RIGHT", 6, 0)
-  check.Text:SetText(label)
-  check:SetHitRectInsets(0, -check.Text:GetStringWidth() - 6, 0, 0) -- le texte est cliquable aussi
+  Widgets.setCheckboxText(check, label)
   check:SetScript("OnClick", function(self)
     PlaySound(self:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
       or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -217,7 +221,7 @@ function Widgets.groupDropdown(parent, width, filters, onChange)
     values = function()
       local values = { { value = false, text = L.ALL } }
       for _, group in ipairs(ns.data.groups) do
-        values[#values + 1] = { value = group.id, text = group.name }
+        if group.shared then values[#values + 1] = { value = group.id, text = group.name } end
       end
       return values
     end,

@@ -10,11 +10,22 @@ local function scanDate(record, skillLine)
   return record.scans[skillLine] or (ns.GATHERING[skillLine] and record.levelsAt) or nil
 end
 
-local function buildMember(db, name, me)
+local function groupsOf(profile, groups)
+  local ids = {}
+  for _, group in ipairs(groups) do
+    if ns.Store.belongs(profile, group.id) then ids[#ids + 1] = group.id end
+  end
+  return ids
+end
+
+local function buildMember(db, name, me, roster)
   local profile, record = db.characters[name], db.mine[name]
+  local presence, known = db.presence[name], roster.members[name]
   local member = {
-    name = name, class = profile.class, mine = record ~= nil, online = name == me,
-    lastSeen = record and record.lastSeen, groups = {}, professions = {},
+    name = name, class = profile.class, mine = record ~= nil,
+    online = name == me or (known ~= nil and known.online == true),
+    lastSeen = presence and presence.seen or record and record.lastSeen or known and known.lastSeen,
+    groups = groupsOf(profile, roster.groups), professions = {},
   }
   for index, entry in ipairs(ns.Profile.list(profile)) do
     member.professions[index] = {
@@ -36,16 +47,25 @@ local function buildRecipes(db)
   return recipes
 end
 
--- Les groupes, les prix et les commandes sont vides : ils viendront avec leurs étapes.
-function LiveData.build(db, me)
+-- roster : groupes et membres donnés par le jeu, comme Roster.view()
+-- Les prix et les commandes sont vides : ils viendront avec leurs étapes.
+function LiveData.build(db, me, roster)
   local members = {}
-  for name in pairs(db.characters) do members[#members + 1] = buildMember(db, name, me) end
+  for name in pairs(db.characters) do members[#members + 1] = buildMember(db, name, me, roster) end
+  for name, member in pairs(roster.members) do
+    if not db.characters[name] then -- n'a pas l'addon, ou pas encore échangé
+      members[#members + 1] = {
+        name = name, class = member.class, mine = false, online = name == me or member.online == true,
+        lastSeen = member.lastSeen, groups = member.groups,
+      }
+    end
+  end
   table.sort(members, function(a, b)
     if a.online ~= b.online then return a.online end
     return ns.Text.normalize(a.name) < ns.Text.normalize(b.name)
   end)
   return {
     members = members, recipes = buildRecipes(db),
-    groups = {}, prices = {}, placedOrders = {}, receivedOrders = {},
+    groups = roster.groups, lastSync = db.lastSync, prices = {}, placedOrders = {}, receivedOrders = {},
   }
 end

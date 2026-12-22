@@ -143,8 +143,8 @@ function ns.createFakeData(now)
 
   return {
     groups = {
-      { id = GUILD, name = "Guilde d'exemple", isGuild = true },
-      { id = FRIENDS, name = "Communauté d'exemple" },
+      { id = GUILD, name = "Guilde d'exemple", isGuild = true, shared = true },
+      { id = FRIENDS, name = "Communauté d'exemple", shared = true },
     },
     members = members,
     recipes = recipes,

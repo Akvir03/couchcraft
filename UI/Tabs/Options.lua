@@ -1,6 +1,6 @@
 -- Onglet Options : rubriques à gauche, réglages à droite.
 local _, ns = ...
-local L, Widgets = ns.L, ns.Widgets
+local L, Widgets, Text = ns.L, ns.Widgets, ns.Text
 
 local Tab = { key = "options" }
 
@@ -79,16 +79,48 @@ end
 -- Rubriques
 ---------------------------------------------------------------------------
 local function createSharing(panel)
-  addOption(panel, L.SHARING_GUILD, "shareGuild")
-  for _, group in ipairs(ns.data.groups) do
-    if not group.isGuild then
-      addCheckbox(panel, L.SHARING_COMMUNITY:format(group.name),
-        function() return ns.db.options.shareCommunities[group.id] == true end,
-        function(checked) ns.db.options.shareCommunities[group.id] = checked end)
+  addCheckbox(panel, L.SHARING_GUILD, function() return ns.db.options.shareGuild end, ns.Sync.setGuildShared)
+
+  -- Les communautés sont lues après la connexion : les cases suivent la liste du moment, et
+  -- l'aide et le bouton se placent dessous.
+  local checks, top = {}, panel.offset
+  local footer = CreateFrame("Frame", nil, panel)
+  footer:SetHeight(120)
+  footer.offset = 0
+  addHelp(footer, L.SHARING_HELP)
+  addButton(footer, L.SYNC_NOW, 190, function()
+    ns.Sync.now()
+    ns.print(L.SYNC_STARTED)
+  end)
+
+  controls[#controls + 1] = function()
+    local count = 0
+    for _, group in ipairs(ns.data.groups) do
+      if not group.isGuild then
+        count = count + 1
+        local check = checks[count]
+        if not check then
+          check = Widgets.checkbox(panel, "", function(checked)
+            -- Les groupes fictifs n'ont rien à faire dans mes vraies options.
+            if not ns.isDemo() then ns.Sync.setCommunityShared(checks[count].groupId, checked) end
+            ns.Window.refresh()
+          end)
+          check:SetPoint("TOPLEFT", LEFT, top - (count - 1) * LINE)
+          checks[count] = check
+        end
+        check.groupId = group.id
+        Widgets.setCheckboxText(check, L.SHARING_COMMUNITY:format(group.name))
+        if ns.isDemo() then
+          check:SetChecked(group.shared)
+        else
+          check:SetChecked(ns.db.options.shareCommunities[group.id] == true)
+        end
+      end
     end
+    for index, check in ipairs(checks) do check:SetShown(index <= count) end
+    footer:SetPoint("TOPLEFT", 0, top - count * LINE)
+    footer:SetPoint("TOPRIGHT", 0, top - count * LINE)
   end
-  addHelp(panel, L.SHARING_HELP)
-  addButton(panel, L.SYNC_NOW, 190, ns.notAvailable)
 end
 
 local function createNotifications(panel)
@@ -131,12 +163,17 @@ local function createData(panel)
     set = function(days) ns.db.options.cleanupDays = days end,
   })
   addOption(panel, L.DATA_REMOVE_LEFT, "removeLeft")
-  addButton(panel, L.CLEAN_NOW, 170, ns.notAvailable)
+  addButton(panel, L.CLEAN_NOW, 170, function()
+    ns.print(Text.count(ns.Sync.clean(), L.CLEAN_DONE_ONE, L.CLEAN_DONE_MANY))
+  end)
 end
 
 local function createPrivacy(panel)
   addCheckbox(panel, L.PRIVACY_NO_EXTERNAL, function() return ns.db.options.noExternal end,
-    function(checked) ns.Store.setNoExternal(ns.db, checked, GetServerTime()) end)
+    function(checked)
+      ns.Store.setNoExternal(ns.db, checked, GetServerTime())
+      ns.dataChanged()
+    end)
   addHelp(panel, L.PRIVACY_HELP)
 end
 
@@ -212,6 +249,7 @@ function Tab.create(parent)
 
   local defaults = Widgets.button(parent, L.DEFAULTS, 150, function()
     ns.Store.resetOptions(ns.db, GetServerTime())
+    ns.Sync.sharingChanged()
     ns.dataChanged()
     ns.MinimapButton.setShown(true)
     ns.Window.refresh()

@@ -2,21 +2,33 @@
 local addonName, ns = ...
 local L = ns.L
 
+local REFRESH_DELAY = 0.5 -- réunit les changements qui arrivent en rafale
+
 local demo = false -- vrai : l'interface montre les données fictives
+local refreshPlanned = false
 
 function ns.print(text)
   print(NORMAL_FONT_COLOR:WrapTextInColorCode(L.ADDON_NAME) .. " : " .. text)
 end
 
 function ns.loadData()
-  if not demo then ns.data = ns.LiveData.build(ns.db, ns.me) end
+  if not demo then ns.data = ns.LiveData.build(ns.db, ns.me, ns.Roster.view()) end
 end
 
--- À appeler seulement après un vrai changement des données enregistrées.
+-- À appeler seulement après un vrai changement des données enregistrées ou des membres.
 function ns.dataChanged()
-  if demo then return end
-  ns.loadData()
-  ns.Window.refresh()
+  ns.Sync.checkMine()
+  if refreshPlanned then return end
+  refreshPlanned = true
+  C_Timer.After(REFRESH_DELAY, function()
+    refreshPlanned = false
+    ns.loadData()
+    ns.Window.refresh()
+  end)
+end
+
+function ns.isDemo()
+  return demo
 end
 
 -- Sur Forever, la deuxième valeur est le nom de famille, pas le royaume.
@@ -39,6 +51,8 @@ end
 function handlers.PLAYER_LOGIN()
   ns.me = playerName()
   ns.loadData()
+  ns.Sync.start()
+  ns.Roster.start()
   ns.Scanner.start()
 end
 
@@ -49,12 +63,18 @@ frame:SetScript("OnEvent", function(self, event, ...) handlers[event](self, ...)
 ---------------------------------------------------------------------------
 -- Commandes
 ---------------------------------------------------------------------------
+local function formatDate(at)
+  return date("%d/%m %H:%M:%S", at)
+end
+
+local function printLines(lines)
+  for _, line in ipairs(lines) do ns.print(line) end
+end
+
 local commands = {
   [""] = function() ns.Window.toggle() end,
-  debug = function()
-    local function formatDate(at) return date("%d/%m %H:%M:%S", at) end
-    for _, line in ipairs(ns.Debug.lines(ns.db, ns.Scanner.last, formatDate)) do ns.print(line) end
-  end,
+  ["debug"] = function() printLines(ns.Debug.lines(ns.db, ns.Scanner.last, formatDate)) end,
+  ["debug sync"] = function() printLines(ns.Debug.syncLines(ns.Sync.report(), formatDate)) end,
 }
 
 -- Les données fictives n'existent que dans la version de développement.
@@ -70,12 +90,13 @@ end
 SLASH_COUCHCRAFT1 = "/couch"
 SLASH_COUCHCRAFT2 = "/couchcraft"
 SlashCmdList["COUCHCRAFT"] = function(text)
-  local command = commands[strtrim(text):lower()]
+  local command = commands[strtrim(text):lower():gsub("%s+", " ")]
   if command then
     command()
     return
   end
   ns.print(L.HELP_TOGGLE)
   ns.print(L.HELP_DEBUG)
+  ns.print(L.HELP_DEBUG_SYNC)
   if commands.demo then ns.print(L.HELP_DEMO) end
 end
