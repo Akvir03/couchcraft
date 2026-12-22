@@ -1,0 +1,13 @@
+# Configuration et secrets locaux
+.env
+.env.*
+!.env.example
+.mcp.json
+
+# Fichiers de travail
+.release/
+*.log
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
