@@ -1,0 +1,30 @@
+## Interface: 16001
+## Title: CouchCraft
+## Notes: Share your professions with your guild and communities.
+## Notes-frFR: Partagez vos métiers avec votre guilde et vos communautés.
+## Author: Akvir03
+## Version: 0.1.0
+## IconTexture: Interface\Icons\Trade_Alchemy
+## SavedVariables: CouchCraftDB
+## OptionalDeps: Auctionator
+## X-License: MIT
+
+Locales/frFR.lua
+
+Core/Store.lua
+Core/Text.lua
+Core/Catalog.lua
+
+Dev/FakeData.lua
+
+Game/Items.lua
+
+UI/Widgets.lua
+UI/MainWindow.lua
+UI/Tabs/Catalog.lua
+UI/Tabs/Professions.lua
+UI/Tabs/Orders.lua
+UI/Tabs/Members.lua
+UI/Tabs/Options.lua
+
+Game/Main.lua
