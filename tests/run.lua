@@ -3,7 +3,7 @@
 package.path = "tests/support/?.lua;" .. package.path
 
 local SPECS = {
-  "signature", "profile", "merge", "store", "digest", "protocol", "outbox", "sharing", "sync", "simulation", "livedata",
+  "signature", "profile", "merge", "store", "digest", "protocol", "outbox", "pieces", "sharing", "sync", "simulation", "livedata",
   "debug", "roster", "recipebook", "transport",
   "scanner", "locales",
 }

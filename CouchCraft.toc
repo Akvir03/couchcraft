@@ -30,6 +30,7 @@ Core/Debug.lua
 Core/Protocol.lua
 Core/Codec.lua
 Core/Outbox.lua
+Core/Pieces.lua
 Core/CharacterKind.lua
 Core/SyncEngine.lua
 

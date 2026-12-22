@@ -71,5 +71,8 @@ function Debug.syncLines(report, formatDate)
   lines[#lines + 1] = describeCounts(L.DEBUG_SENT, report.sent)
   lines[#lines + 1] = describeCounts(L.DEBUG_RECEIVED, report.received)
   lines[#lines + 1] = describeCounts(L.DEBUG_IGNORED, report.ignored)
+  local pieces = report.pieces
+  lines[#lines + 1] = L.DEBUG_PIECES:format(pieces.received, pieces.disorder, pieces.requested,
+    pieces.resent, pieces.lost)
   return lines
 end

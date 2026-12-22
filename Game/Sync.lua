@@ -10,7 +10,7 @@ local CLEAN_DELAY = 120       -- après la connexion, quand les listes de membre
 local NOT_FOUND_DELAY = 15    -- durée pendant laquelle « joueur introuvable » peut venir de nous
 
 local Comm = LibStub("AceComm-3.0"):Embed({})
-local engine, outbox
+local engine, outbox, pieces
 local counts = { sent = {}, received = {}, ignored = {} }
 local whispered = {}          -- [nom] = date du dernier chuchotement d'addon
 local wasLocked = false
@@ -34,17 +34,31 @@ local function failureReason(target)
   return "offline"
 end
 
+-- message : message du protocole, ou { raw = morceaux déjà prêts }
 local function transmit(message, target, done)
-  local text, failed = Codec.encode(message), false
-  count(counts.sent, message.type)
+  local list = message.raw
+  if not list then
+    count(counts.sent, message.type)
+    list = pieces:split(Codec.encode(message), target and { target = target } or { group = message.group })
+  end
   if target then whispered[target] = GetServerTime() end
-  -- Une seule priorité pour tout : AceComm mélangerait les morceaux de deux longs messages.
-  Comm:SendCommMessage(PREFIX, text, target and "WHISPER" or "GUILD", target, "BULK",
-    function(_, sentBytes, totalBytes, didSend)
-      if not didSend then failed = true end
-      if sentBytes < totalBytes then return end
-      done(failed and failureReason(target) or "sent")
-    end)
+  -- AceComm sait découper, mais recolle à l'aveugle : un morceau perdu ou en retard abîme tout.
+  -- On lui donne donc des morceaux numérotés, assez courts pour partir tels quels.
+  local left, failed = #list, false
+  for _, piece in ipairs(list) do
+    Comm:SendCommMessage(PREFIX, piece, target and "WHISPER" or "GUILD", target, "BULK",
+      function(_, sentBytes, totalBytes, didSend)
+        if not didSend then failed = true end
+        if sentBytes < totalBytes then return end
+        left = left - 1
+        if left == 0 then done(failed and failureReason(target) or "sent") end
+      end)
+  end
+end
+
+local function sendRaw(target, list)
+  if #list == 0 then return end
+  outbox:add({ target = target, build = function() return { raw = list } end })
 end
 
 -- Un joueur peut se déconnecter juste avant un envoi : le jeu l'écrirait dans la discussion.
@@ -61,10 +75,17 @@ end
 ---------------------------------------------------------------------------
 -- Réception
 ---------------------------------------------------------------------------
-local function receive(_, text, _, sender)
+local function receive(_, piece, _, sender)
   if sender == ns.me then return end -- la guilde renvoie aussi mes propres messages
-  local message = Codec.decode(text)
-  local isValid, reason = Protocol.check(message)
+  local asked = pieces:resend(sender, piece, ns.Roster.isMember)
+  if asked then
+    sendRaw(sender, asked)
+    return
+  end
+  local text, reason = pieces:accept(sender, piece)
+  if not text and not reason then return end -- la suite va arriver
+  local message, isValid = text and Codec.decode(text), false
+  if text then isValid, reason = Protocol.check(message) end
   if isValid then
     count(counts.received, message.type)
     reason = engine:receive(message, sender)
@@ -120,7 +141,7 @@ end
 function Sync.report()
   return {
     waiting = outbox:size(), lastSync = ns.db.lastSync, groups = ns.Roster.report(),
-    sent = counts.sent, received = counts.received, ignored = counts.ignored,
+    sent = counts.sent, received = counts.received, ignored = counts.ignored, pieces = pieces.counts,
   }
 end
 
@@ -147,6 +168,8 @@ function Sync.start()
     onSynced = function() ns.db.lastSync = GetServerTime() end,
   }
   outbox = ns.Outbox.new(env)
+  function env.request(target, text) sendRaw(target, { text }) end
+  pieces = ns.Pieces.new(env)
   function env.post(target, key, build) outbox:add({ target = target, key = key, build = build }) end
   env.kinds = { character = ns.CharacterKind.new(ns.db, env) }
   engine = ns.SyncEngine.new(env)

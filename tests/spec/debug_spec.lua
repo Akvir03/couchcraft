@@ -52,8 +52,10 @@ describe("Debug.lines", function()
       "Envoyés : DATA 1, HELLO 2",
       "Reçus : aucun",
       "Ignorés : sender 1",
+      "Morceaux : reçus 9, désordre 2, redemandés 1, renvoyés 3, perdus 0",
     }, ns.Debug.syncLines({
       waiting = 3, lastSync = 7, sent = { HELLO = 2, DATA = 1 }, received = {}, ignored = { sender = 1 },
+      pieces = { received = 9, disorder = 2, requested = 1, resent = 3, lost = 0 },
       groups = {
         { name = "Guilde A", ready = true, members = 12, online = 3, addon = 2 },
         { name = "Amis", ready = false },

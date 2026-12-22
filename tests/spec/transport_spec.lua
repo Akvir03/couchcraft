@@ -6,6 +6,7 @@ local ME, ANA = "Moi Un", "Ana Un"
 
 describe("Envoi réel", function()
   local game, ns, sent, receive, result
+  local other -- les morceaux vus par l'autre joueur
 
   before_each(function()
     game = newGame()
@@ -28,7 +29,7 @@ describe("Envoi réel", function()
     game.filter = function(text) return filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", text) and true or false end
 
     for _, path in ipairs({ "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Digest.lua",
-      "Core/Store.lua", "Core/Protocol.lua", "Core/Codec.lua", "Core/Outbox.lua", "Core/CharacterKind.lua",
+      "Core/Store.lua", "Core/Protocol.lua", "Core/Codec.lua", "Core/Pieces.lua", "Core/Outbox.lua", "Core/CharacterKind.lua",
       "Core/SyncEngine.lua", "Game/Roster.lua", "Game/Sync.lua" }) do
       assert(loadfile(path))("CouchCraft", ns)
     end
@@ -39,18 +40,22 @@ describe("Envoi réel", function()
     ns.RecipeBook = { describeMissing = function() end }
     game.guild = GUILD
     game.clubs[GUILD] = { name = "Guilde A", members = { { name = ME }, { name = ANA } } }
+    other = ns.Pieces.new({ now = GetServerTime, after = C_Timer.After, request = function() end })
     ns.Sync.start()
     ns.Roster.start()
   end)
 
-  local function decode(entry) return ns.Codec.decode(entry.text) end
+  local function decode(entry) return ns.Codec.decode(other:accept(ME, entry.text)) end
+  local function hand(text, name)
+    for _, piece in ipairs(other:split(text, { target = ME })) do receive(piece, "WHISPER", name) end
+  end
   local function types()
     local list = {}
     for index, entry in ipairs(sent) do list[index] = decode(entry).type end
     return list
   end
   local function from(name, type, fields)
-    receive(ns.Codec.encode(ns.Protocol.build(type, GUILD, fields)), "WHISPER", name)
+    hand(ns.Codec.encode(ns.Protocol.build(type, GUILD, fields)), name)
   end
 
   it("salue la guilde une seule fois après la connexion", function()
@@ -78,11 +83,39 @@ describe("Envoi réel", function()
     receive("n'importe quoi", "WHISPER", ANA)
     local message = ns.Protocol.build("HELLO", GUILD, { prints = {} })
     message.v = 9
-    receive(ns.Codec.encode(message), "WHISPER", ANA)
+    hand(ns.Codec.encode(message), ANA)
     from("Inconnu", "HELLO", { prints = { character = "autre" } })
     game.wait(20)
     assert.same({}, sent)
     assert.same({ format = 1, version = 1, sender = 1 }, ns.Sync.report().ignored)
+  end)
+
+  it("renvoie un morceau perdu à la demande", function()
+    local recipes = {}
+    for index = 1, 300 do recipes[index] = index * 37 % 9973 end
+    local profile = ns.Store.copyCharacter(ns.db, ME)
+    profile.professions[171] = { name = "Alchimie", level = 1, maxLevel = 75, recipes = recipes }
+    ns.Store.saveCharacter(ns.db, ME, profile, game.now)
+    game.wait(120)
+    sent = {}
+    from(ANA, "WANT", { ids = { character = { ME } }, giving = 0, prints = {} })
+    game.wait(2)
+    assert.is_true(#sent >= 2)
+    for _, entry in ipairs(sent) do assert.is_true(#entry.text <= 255) end
+    local requested
+    other.env.request = function(_, text) requested = text end
+    for index, entry in ipairs(sent) do
+      if index ~= 2 then other:accept(ME, entry.text) end
+    end
+    game.wait(10)
+    local lost = sent[2].text
+    sent = {}
+    receive(requested, "WHISPER", ANA)
+    game.wait(2)
+    assert.equals(1, #sent)
+    assert.equals(lost, sent[1].text)
+    assert.equals(ANA, sent[1].target)
+    assert.equals(1, ns.Sync.report().pieces.resent)
   end)
 
   it("n'envoie rien en combat ni pendant une restriction du jeu", function()

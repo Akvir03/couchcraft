@@ -28,6 +28,7 @@ ns.L = {
   DEBUG_SENT = "Envoyés : %s",
   DEBUG_RECEIVED = "Reçus : %s",
   DEBUG_IGNORED = "Ignorés : %s",
+  DEBUG_PIECES = "Morceaux : reçus %d, désordre %d, redemandés %d, renvoyés %d, perdus %d",
   DEBUG_NONE = "aucun",
   WAITING_ONE = "%d message en attente",
   WAITING_MANY = "%d messages en attente",
