@@ -39,6 +39,14 @@ describe("RecipeBook", function()
     assert.equals(calls, game.schematicCalls)
   end)
 
+  it("dit combien d'objets donne une fabrication", function()
+    game.recipes[171][1].low, game.recipes[171][1].high = 2, 4
+    local low, high = ns.RecipeBook.yield(1)
+    assert.same({ 2, 4 }, { low, high })
+    low, high = ns.RecipeBook.yield(61) -- inconnue du jeu
+    assert.same({ 1, 1 }, { low, high })
+  end)
+
   it("attend la fin du combat", function()
     game.combat = true
     ns.RecipeBook.describeMissing()

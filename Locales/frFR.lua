@@ -118,6 +118,18 @@ ns.L = {
   CHARACTERS_MANY = "%d personnages",
   SCAN_HINT = "Ouvre un métier pour le scanner",
 
+  -- Fenêtre « Commander »
+  ORDER_TO = "À %s",
+  ORDER_QUANTITY = "Quantité",
+  ORDER_YIELD = "%s objets par fabrication",
+  ORDER_YIELD_RANGE = "%d à %d",
+  PROVIDER_client = "Je les fournis",
+  PROVIDER_crafter = "Le crafteur les fournit",
+  PROVIDER_discuss = "À discuter",
+  ORDER_NOTE_LABEL = "Note",
+  ORDER_NEEDS = "À prévoir",
+  CANCEL = "Annuler",
+
   -- Commandes
   ORDERS_PLACED = "Mes commandes passées",
   ORDERS_RECEIVED = "Commandes reçues",
@@ -143,6 +155,13 @@ ns.L = {
   ORDERS_CHECKED_NONE = "Coche les commandes à préparer",
   AUCTIONATOR_HELP = "Crée la liste de courses « CouchCraft » dans Auctionator. Tu lances la recherche et tu achètes toi-même à l'Hôtel des ventes.",
   SEND_AUCTIONATOR = "Envoyer à Auctionator",
+  -- Âge d'une commande, à côté de son statut
+  ORDER_SINCE = "·  %s",
+  ORDER_AGE = {
+    AGO_NOW = "à l'instant", AGO_MINUTES = "il y a %d min", AGO_HOURS = "il y a %d h",
+    AGO_YESTERDAY = "hier", AGO_DAYS = "il y a %d j",
+  },
+  RECEIVED = "Reçue",
   DECLINE = "Refuser",
   ACCEPT = "Accepter",
   MARK_CRAFTED = "Marquer fabriquée",

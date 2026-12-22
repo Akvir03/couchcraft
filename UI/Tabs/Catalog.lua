@@ -78,7 +78,13 @@ local function createCrafterLine(row, index)
   line.level:SetWidth(115)
   line.seen = Widgets.text(line, "whiteSmall")
   line.seen:SetPoint("LEFT", 300, 0)
-  line.order = Widgets.button(line, L.ORDER, 80, ns.notAvailable)
+  line.order = Widgets.button(line, L.ORDER, 80, function()
+    local data = row.data
+    ns.OrderWindow.open(Tab.content, {
+      member = line.crafter.member, level = line.crafter.level,
+      recipeID = data.recipeID, recipe = data.recipe, name = data.name,
+    })
+  end)
   line.order:SetPoint("RIGHT")
   return line
 end
@@ -149,6 +155,7 @@ local function updateRecipeRow(row, data)
     end
     line:SetShown(crafter and true or false)
     if crafter then
+      line.crafter = crafter
       line.name:SetText(Widgets.classColored(crafter.member))
       line.level:SetText(L.PROFESSION_LEVEL:format(professionName, crafter.level))
       Widgets.setSeen(line.seen, crafter.member)

@@ -90,7 +90,8 @@ local function buildOrders(db, now, countItem)
       list[#list + 1] = {
         id = id, recipeID = order.recipeID, quantity = order.quantity, note = order.note,
         player = role == "client" and order.to or order.from, reagents = PROVIDERS[role][order.matsBy],
-        status = order.status, createdAt = order.createdAt, checked = state ~= nil and state.checked == true,
+        status = order.status, createdAt = order.createdAt,
+        checked = state ~= nil and state.checked == true and not ns.Orders.isFinished(order),
       }
     end
   end

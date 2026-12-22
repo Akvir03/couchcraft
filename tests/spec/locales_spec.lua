@@ -1,7 +1,8 @@
 local load = require("addon")
 
 -- Clés construites dans le code : L["STATUS_" .. x], ou données par leur nom.
-local PREFIXES = { "^STATUS_", "^REAGENTS_", "^SCAN_RESULT_", "^LINK_RESULT_", "^ORDER_RESULT_", "^ORDER_NEWS_" }
+local PREFIXES = { "^STATUS_", "^REAGENTS_", "^SCAN_RESULT_", "^LINK_RESULT_", "^ORDER_RESULT_", "^ORDER_NEWS_",
+  "^PROVIDER_" }
 
 local function read(path)
   local file = assert(io.open(path, "rb"))

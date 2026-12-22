@@ -30,6 +30,13 @@ function RecipeBook.describe(recipeID, skillLine, name)
   return ns.Store.saveRecipe(ns.db, recipeID, recipe, GetLocale(), name)
 end
 
+-- Nombre d'objets donnés par une fabrication : minimum et maximum
+function RecipeBook.yield(recipeID)
+  local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
+  if not schematic then return 1, 1 end
+  return schematic.quantityMin, schematic.quantityMax
+end
+
 local function work()
   if InCombatLockdown() then
     C_Timer.After(COMBAT_DELAY, work)

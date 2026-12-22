@@ -158,6 +158,9 @@ describe("LiveData.build", function()
       db.orderStates[id] = { checked = true }
       build()
       assert.is_true(data.placedOrders[1].checked)
+      ns.Orders.change(db.orders[id], "declined", NOW - 400)
+      build()
+      assert.is_false(data.placedOrders[1].checked) -- plus rien à préparer
     end)
 
     it("ne compte mon stock qu'une fois pour deux commandes", function()

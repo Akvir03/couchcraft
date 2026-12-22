@@ -116,7 +116,10 @@ return function()
           reagents = { { itemID = reagent.itemID } },
         }
       end
-      return { outputItemID = recipe.itemID, reagentSlotSchematics = slots }
+      return {
+        outputItemID = recipe.itemID, reagentSlotSchematics = slots,
+        quantityMin = recipe.low or 1, quantityMax = recipe.high or 1,
+      }
     end,
   }
   -- Un objet jamais vu n'a pas de nom : le jeu le charge sur demande, puis prévient.

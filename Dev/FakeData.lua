@@ -154,23 +154,26 @@ function ns.createFakeData(now)
     placedOrders = {
       {
         recipeID = 13510, quantity = 5, player = "Lyrandel Aubétoile", reagents = "ME", status = "accepted",
-        checked = true, missing = reagentList(8846, 120, 13423, 50, 13468, 5, 8925, 5),
+        createdAt = now - 30 * HOUR, checked = true, missing = reagentList(8846, 120, 13423, 50, 13468, 5, 8925, 5),
       },
       {
         recipeID = 13446, quantity = 20, player = "Brakk Tranchefer", reagents = "ME", status = "new",
-        checked = true, missing = reagentList(13464, 40, 8925, 20),
+        createdAt = now - 12 * 60, checked = true, missing = reagentList(13464, 40, 8925, 20),
       },
       {
         recipeID = 9149, quantity = 1, player = "Mélisse Vertfeuille", reagents = "CRAFTER",
-        status = "crafted", missing = {},
+        status = "crafted", createdAt = now - 2 * HOUR, missing = {},
       },
     },
     receivedOrders = {
       {
         recipeID = 13445, quantity = 3, player = "Brakk Tranchefer", reagents = "DISCUSS", status = "new",
-        note = "Pour le raid de vendredi",
+        createdAt = now - 3 * HOUR, note = "Pour le raid de vendredi",
       },
-      { recipeID = 14530, quantity = 10, player = "Mélisse Vertfeuille", reagents = "CLIENT", status = "accepted" },
+      {
+        recipeID = 14530, quantity = 10, player = "Mélisse Vertfeuille", reagents = "CLIENT", status = "accepted",
+        createdAt = now - 2 * DAY,
+      },
     },
   }
 end

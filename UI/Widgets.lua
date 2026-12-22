@@ -104,9 +104,40 @@ function Widgets.money(copper)
   return copper and GetMoneyString(copper) or L.UNKNOWN_PRICE
 end
 
+-- Coût des composants, « au moins » s'il manque des prix
+function Widgets.cost(copper, isPartial)
+  local money = Widgets.money(copper)
+  return isPartial and L.AT_LEAST_PRICE:format(money) or money
+end
+
+-- Plaque de titre, à cheval sur la bordure du haut
+function Widgets.titlePlate(frame, title, width)
+  local plate = CreateFrame("Frame", nil, frame)
+  plate:SetSize(width, 30)
+  plate:SetPoint("CENTER", frame, "TOP", 0, -2)
+  plate:SetFrameLevel(frame:GetFrameLevel() + 20)
+  Theme.box(plate, "plate", 1)
+  Theme.border(plate, 2, "9d8f73")
+  local text = Widgets.text(plate, "title", "CENTER")
+  text:SetPoint("CENTER")
+  text:SetText(title)
+end
+
 ---------------------------------------------------------------------------
 -- Boutons et contrôles
 ---------------------------------------------------------------------------
+-- Croix rouge en haut à droite d'une fenêtre
+function Widgets.closeButton(frame, onClick)
+  local close = CreateFrame("Button", nil, frame)
+  close:SetSize(21, 21)
+  close:SetPoint("TOPRIGHT", -8, -8)
+  Theme.red(close, true)
+  close:SetNormalFontObject(Theme.fonts.title)
+  close:SetHighlightFontObject(Theme.fonts.title)
+  close:SetText("×")
+  close:SetScript("OnClick", onClick)
+end
+
 function Widgets.button(parent, text, width, onClick)
   local button = CreateFrame("Button", nil, parent)
   Theme.red(button, true)
@@ -146,6 +177,19 @@ function Widgets.checkbox(parent, label, onClick)
     onClick(self:GetChecked())
   end)
   return check
+end
+
+-- Bouton rond du jeu. C'est à onClick de décocher les autres choix.
+function Widgets.radio(parent, label, onClick)
+  local radio = CreateFrame("CheckButton", nil, parent, "UIRadioButtonTemplate")
+  radio.text:SetFontObject(Theme.fonts.whiteSmall)
+  radio.text:SetText(label)
+  radio:SetHitRectInsets(0, -radio.text:GetStringWidth() - 6, 0, 0) -- le texte est cliquable aussi
+  radio:SetScript("OnClick", function()
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+    onClick()
+  end)
+  return radio
 end
 
 function Widgets.setCheckboxEnabled(check, enabled)
