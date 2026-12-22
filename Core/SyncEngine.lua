@@ -242,9 +242,10 @@ function Engine:choose(id)
     return
   end
 
+  local bestPrints = state.offers[best[1]]
   for _, name in ipairs(best) do state.offers[name] = nil end
   local partner = best[self.env.random(1, #best)]
-  state.exchange = { partner = partner, peers = best }
+  state.exchange = { partner = partner, peers = best, prints = bestPrints, received = 0 }
   self:post(partner, "index", "INDEX", id, function()
     local index = {}
     for name, kind in pairs(self.env.kinds) do index[name] = kind.entries(id) end
@@ -271,6 +272,16 @@ function Engine:finishExchange(id)
   state.rounds = state.rounds + 1
   self.env.onSynced()
   self:choose(id)
+end
+
+-- WANT annonce le nombre de fiches ; il peut arriver après elles.
+function Engine:checkExchange(id)
+  local exchange = self:state(id).exchange
+  if exchange.expected and exchange.received >= exchange.expected then
+    self:finishExchange(id)
+  else
+    self:watch(id, exchange)
+  end
 end
 
 function Engine:finishRounds(id)
@@ -319,7 +330,8 @@ function receivers.INDEX(self, message, sender, id)
       giving = giving + #give[name]
     end
   end
-  self:post(sender, "want", "WANT", id, function() return { ids = want, giving = giving } end)
+  local prints = self:prints(id)
+  self:post(sender, "want", "WANT", id, function() return { ids = want, giving = giving, prints = prints } end)
   self:sendItems(sender, "DATA", id, give)
   self.env.onSynced()
 end
@@ -328,11 +340,18 @@ function receivers.WANT(self, message, sender, id)
   local exchange = self:state(id).exchange
   local isPartner = exchange and exchange.partner == sender
   local targets = isPartner and exchange.peers or { sender }
+  if isPartner and printKey(message.prints) ~= printKey(exchange.prints) then
+    -- Ses données ont changé depuis son OFFER : sa réponse ne vaut plus pour les autres.
+    targets = { sender }
+    for _, name in ipairs(exchange.peers) do
+      if name ~= sender then self:state(id).offers[name] = exchange.prints end
+    end
+  end
   if #targets > 1 and self:group(id).isGuild then targets = { false } end
   for _, target in ipairs(targets) do self:sendItems(target, "DATA", id, message.ids) end
   if not isPartner then return end
   exchange.expected = message.giving
-  if message.giving <= 0 then self:finishExchange(id) else self:watch(id, exchange) end
+  self:checkExchange(id)
 end
 
 local function receiveItems(self, message, id)
@@ -355,9 +374,8 @@ function receivers.DATA(self, message, sender, id)
   local exchange = state.exchange
   if not exchange or exchange.partner ~= sender then return end
   if kept > 0 and state.rounds > 0 then state.late = true end
-  if not exchange.expected then return end
-  exchange.expected = exchange.expected - total
-  if exchange.expected <= 0 then self:finishExchange(id) else self:watch(id, exchange) end
+  exchange.received = exchange.received + total
+  self:checkExchange(id)
 end
 
 function receivers.CHANGED(self, message, _, id)

@@ -209,6 +209,43 @@ describe("Synchro", function()
     assert.same({ 2 }, recipesOf("Ana", "Bo"))
   end)
 
+  it("termine l'échange même si les fiches arrivent avant l'annonce de leur nombre", function()
+    network.addPlayer("Ana", { GUILD })
+    network.addPlayer("Bo", { GUILD }, { 2 })
+    network.connect("Bo")
+    network.run(60)
+    network.connect("Ana")
+    local engine = network.players.Ana.engine
+    local receive, held = engine.receive, nil
+    function engine:receive(message, sender)
+      if message.type == "WANT" and not held then
+        held = message
+        return
+      end
+      receive(self, message, sender)
+      if message.type == "DATA" and held then receive(self, held, sender) end
+    end
+    network.run(60)
+    assert.is_true(held ~= nil)
+    assert.same({ 2 }, recipesOf("Ana", "Bo"))
+    assert.is_nil(engine.states[GUILD].exchange)
+  end)
+
+  it("prévient toute la guilde même si le partenaire a déjà tout reçu par la communauté", function()
+    for seed = 1, 30 do
+      setup({ seed = seed * 7919 })
+      network.addPlayer("Ana", { GUILD, FRIENDS })
+      network.addPlayer("Bo", { GUILD, FRIENDS })
+      network.addPlayer("Cy", { GUILD })
+      network.addPlayer("Dan", { GUILD })
+      network.connect("Bo", "Cy", "Dan")
+      network.run(300)
+      network.connect("Ana")
+      network.run(600)
+      assert.is_true((network.agreed(GUILD)))
+    end
+  end)
+
   it("sait quand la dernière synchro a eu lieu", function()
     network.addPlayer("Ana", { GUILD })
     network.addPlayer("Bo", { GUILD })

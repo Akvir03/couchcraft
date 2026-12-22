@@ -22,8 +22,8 @@ describe("Messages", function()
       Protocol.build("HELLO", nil, { prints = {} }), Protocol.build("HELLO", 12, {}),
       Protocol.build("INDEX", 12, { index = { character = { A = 5 } } }),
       Protocol.build("INDEX", 12, { index = { character = { A = { signature = 5, updatedAt = 1 } } } }),
-      Protocol.build("WANT", 12, { ids = { character = { 5 } }, giving = 0 }),
-      Protocol.build("WANT", 12, { ids = {} }), Protocol.build("DATA", 12, { items = 5 }),
+      Protocol.build("WANT", 12, { ids = { character = { 5 } }, giving = 0, prints = {} }),
+      Protocol.build("WANT", 12, { ids = {}, prints = {} }), Protocol.build("WANT", 12, { ids = {}, giving = 0 }), Protocol.build("DATA", 12, { items = 5 }),
       Protocol.build("DATA", 12, { items = { character = 5 } }),
     }) do
       assert.same({ false, "format" }, { Protocol.check(message) })

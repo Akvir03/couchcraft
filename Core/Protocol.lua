@@ -2,7 +2,7 @@
 --   HELLO   prints            « voici l'empreinte de mes données »
 --   OFFER   prints            « les miennes sont différentes »
 --   INDEX   index             liste des signatures et des dates
---   WANT    ids, giving       fiches demandées, et nombre de fiches qui vont suivre
+--   WANT    ids, giving, prints  fiches demandées, nombre de fiches qui vont suivre, empreinte
 --   DATA    items             fiches demandées
 --   CHANGED items             fiche qui vient de changer
 -- Chaque contenu est rangé par sorte de données (character ; plus tard order et link).
@@ -47,7 +47,7 @@ local FORMATS = {
     end)
   end,
   WANT = function(message)
-    return type(message.giving) == "number"
+    return type(message.giving) == "number" and hasPrints(message)
       and byKind(message.ids, function(_, id) return type(id) == "string" end)
   end,
   DATA = hasItems,
