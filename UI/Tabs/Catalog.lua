@@ -29,7 +29,7 @@ local function createProfessionRow(row)
   row.icon:SetSize(20, 20)
   row.icon:SetPoint("LEFT", 5, 0)
   row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  row.count = Widgets.text(row, "whiteSmall", "RIGHT")
+  row.count = Widgets.text(row, "greySmall", "RIGHT")
   row.count:SetPoint("RIGHT", -6, 0)
   row.name = Widgets.text(row, "goldSmall")
   row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
@@ -89,7 +89,7 @@ local function createRecipeRow(row)
   row.icon:SetPoint("TOPLEFT", 6, -6)
 
   row.arrow = Widgets.expandArrow(row, function() toggleRow(row) end)
-  row.arrow:SetPoint("TOPRIGHT", -5, -10)
+  row.arrow:SetPoint("TOPRIGHT", -6, -12)
 
   row.cost = Widgets.text(row, "white", "RIGHT")
   row.cost:SetPoint("TOPRIGHT", -ARROW_WIDTH - 5, -15)
@@ -174,7 +174,7 @@ function Tab.create(parent)
   end)
   onlineOnly:SetPoint("TOPRIGHT", -(onlineOnly.Text:GetStringWidth() + 18), -32)
 
-  widgets.sort = Widgets.dropdown(parent, 130, {
+  widgets.sort = Widgets.dropdown(parent, 112, {
     prefix = L.SORT_PREFIX,
     values = function()
       return {
@@ -190,7 +190,7 @@ function Tab.create(parent)
   })
   widgets.sort:SetPoint("RIGHT", onlineOnly, "LEFT", -12, 0)
 
-  local group = Widgets.groupDropdown(parent, 170, filters, ns.Window.refresh)
+  local group = Widgets.groupDropdown(parent, 135, filters, ns.Window.refresh)
   group:SetPoint("RIGHT", widgets.sort, "LEFT", -10, 0)
 
   widgets.search = Widgets.searchBox(parent, function(text)

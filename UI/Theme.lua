@@ -1,49 +1,68 @@
--- Habillage de la fenêtre : couleurs, polices, panneaux et bordures.
--- Les contrôles restent ceux du jeu ; ce fichier ne fait que les dessiner.
+-- Habillage de la fenêtre : couleurs, polices, panneaux, bordures et boutons rouges.
+-- Les contrôles gardent le fonctionnement de ceux du jeu ; ce fichier ne fait que les dessiner.
 local _, ns = ...
 
 local Theme = {}
 ns.Theme = Theme
 
 Theme.GOLD = { 1, 0.82, 0 }
-Theme.BORDER = { 0.66, 0.58, 0.42 } -- doré patiné du cadre
+Theme.BORDER = "a3956f" -- doré patiné du cadre
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
+-- Le jeu affiche les teintes très sombres plus foncées qu'on ne les demande :
+-- on les éclaircit un peu, de moins en moins jusqu'à 90 sur 255. Le noir pur reste noir.
+local function lift(value)
+  if value > 3 and value < 90 then return value + 14 * (1 - value / 90) end
+  return value
+end
+
 local function color(hex)
-  local function channel(from) return tonumber(hex:sub(from, from + 1), 16) / 255 end
+  local function channel(from) return lift(tonumber(hex:sub(from, from + 1), 16)) / 255 end
   return CreateColor(channel(1), channel(3), channel(5), 1)
 end
 
 -- Dégradé vertical (haut, bas) et bordure d'un pixel
 local STYLES = {
-  panel = { "0c0a08", "0a0806", "2b261a" },
+  window = { "17130e", "15110c", "2b2519" },
+  panel = { "0d0b09", "0b0907", "2b261c" },
   field = { "000000", "000000", "3d3932" },
   check = { "020200", "020200", "6b6245" },
   header = { "2c271d", "17110d", "393530" },
-  item = { "1f1b15", "13100a", "2a261a" },
+  item = { "211d17", "13100a", "2a261c" },
   itemSelected = { "543f19", "2e220b", "8a7958" },
-  row = { "312500", "262004", "6e6334" },
+  row = { "312a06", "282206", "6a6032" },
   detail = { "060403", "060403", "4d4629" },
   plate = { "2d2211", "150e0c", "150e0c" },
-  tab = { "0f0402", "1e0c02", "1e0c02" },
-  tabSelected = { "0e0603", "340f08", "340f08" },
+  tab = { "0f0402", "1c0a04", "0f0402" },
+  tabSelected = { "0e0603", "36110a", "0e0603" },
+  red = { "9e1f18", "5e1206", "2a0402" },
+  redHover = { "c02a20", "7c1a0c", "2a0402" },
+  redPushed = { "5e1206", "7e160f", "2a0402" },
+  redOff = { "33302c", "1f1d1a", "0f0d0b" },
 }
 
 ---------------------------------------------------------------------------
--- Rectangles dessinés : fond dégradé et fine bordure
+-- Rectangles et bordures
 ---------------------------------------------------------------------------
-function Theme.box(parent, style)
+local function solid(parent, layer, sublevel)
+  local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+  texture:SetTexture(WHITE)
+  return texture
+end
+
+-- Fond dégradé entouré d'un filet d'un pixel ; inset : marge laissée autour.
+function Theme.box(parent, style, inset)
+  inset = inset or 0
   local box = { edges = {} }
-  local fill = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
-  fill:SetTexture(WHITE)
-  fill:SetAllPoints()
+  local fill = solid(parent, "BACKGROUND", 1)
+  fill:SetPoint("TOPLEFT", inset, -inset)
+  fill:SetPoint("BOTTOMRIGHT", -inset, inset)
   box.fill = fill
 
   local function edge(first, second, horizontal)
-    local line = parent:CreateTexture(nil, "BACKGROUND", nil, 2)
-    line:SetTexture(WHITE)
+    local line = solid(parent, "BACKGROUND", 2)
     line:SetPoint(first, fill, first)
     line:SetPoint(second, fill, second)
     if horizontal then line:SetHeight(1) else line:SetWidth(1) end
@@ -70,95 +89,173 @@ function Theme.box(parent, style)
   return box
 end
 
--- Bordure arrondie du jeu, teintée en doré.
-function Theme.roundedBorder(frame, edgeSize, backdrop)
-  backdrop = backdrop or {}
-  backdrop.edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border"
-  backdrop.edgeSize = edgeSize
-  frame:SetBackdrop(backdrop)
-  frame:SetBackdropBorderColor(Theme.BORDER[1], Theme.BORDER[2], Theme.BORDER[3], 1)
+-- Bordure pleine aux coins adoucis : les côtés s'arrêtent avant le coin, un petit carré les relie.
+function Theme.border(frame, thickness, hex)
+  local r, g, b = color(hex):GetRGB()
+  local function piece()
+    local texture = solid(frame, "BORDER", 1)
+    texture:SetVertexColor(r, g, b)
+    return texture
+  end
+  local function side(first, second, x, y)
+    local line = piece()
+    line:SetPoint(first, x * thickness, y * thickness)
+    line:SetPoint(second, (x == 0 and 0 or -x) * thickness, (y == 0 and 0 or -y) * thickness)
+    if y == 0 then line:SetHeight(thickness) else line:SetWidth(thickness) end
+  end
+  side("TOPLEFT", "TOPRIGHT", 1, 0)
+  side("BOTTOMLEFT", "BOTTOMRIGHT", 1, 0)
+  side("TOPLEFT", "BOTTOMLEFT", 0, -1)
+  side("TOPRIGHT", "BOTTOMRIGHT", 0, -1)
+
+  if thickness < 2 then return end
+  for _, corner in ipairs({ { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 },
+    { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }) do
+    local square = piece()
+    square:SetSize(thickness - 1, thickness - 1)
+    square:SetPoint(corner[1], corner[2], corner[3])
+  end
 end
 
--- Cadre principal : fond sombre texturé, bordure dorée et filet intérieur
+-- Cadre principal : fond brun très sombre au grain de pierre, filet intérieur, bordure dorée
 function Theme.window(frame)
-  Theme.roundedBorder(frame, 16, {
-    bgFile = "Interface\\FrameGeneral\\UI-Background-Rock",
-    tile = true, tileSize = 256, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-  })
-  frame:SetBackdropColor(0.42, 0.39, 0.36, 1)
+  Theme.box(frame, "window", 2)
+  local grain = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
+  grain:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+  grain:SetHorizTile(true)
+  grain:SetVertTile(true)
+  grain:SetPoint("TOPLEFT", 4, -4)
+  grain:SetPoint("BOTTOMRIGHT", -4, 4)
+  grain:SetAlpha(0.12)
+  Theme.border(frame, 3, Theme.BORDER)
 end
 
 -- Médaillon rond : anneau doré, fond noir et icône
 function Theme.medallion(parent, icon, size)
   local medallion = CreateFrame("Frame", nil, parent)
   medallion:SetSize(size, size)
-  local function disc(inset, texture, layer, r, g, b)
-    local region = medallion:CreateTexture(nil, "ARTWORK", nil, layer)
+  local function disc(inset, texture, sublevel, hex)
+    local region = medallion:CreateTexture(nil, "ARTWORK", nil, sublevel)
     region:SetPoint("TOPLEFT", inset, -inset)
     region:SetPoint("BOTTOMRIGHT", -inset, inset)
     region:SetTexture(texture)
-    region:SetVertexColor(r, g, b)
+    if hex then region:SetVertexColor(color(hex):GetRGB()) end
     local mask = medallion:CreateMaskTexture()
     mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetAllPoints(region)
     region:AddMaskTexture(mask)
     return region
   end
-  disc(0, WHITE, 1, 0, 0, 0)
-  disc(1, WHITE, 2, Theme.BORDER[1], Theme.BORDER[2], Theme.BORDER[3])
-  disc(4, WHITE, 3, 0, 0, 0)
-  disc(5, icon, 4, 1, 1, 1):SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  disc(0, WHITE, 1, "000000")
+  disc(1, WHITE, 2, Theme.BORDER)
+  disc(4, WHITE, 3, "000000")
+  disc(5, icon, 4):SetTexCoord(0.07, 0.93, 0.07, 0.93)
   return medallion
 end
 
 ---------------------------------------------------------------------------
--- Polices : les titres et les noms d'objets sont dans la police à empattements du jeu
+-- Polices du jeu, indépendantes de celles que d'autres addons imposent à l'interface
 ---------------------------------------------------------------------------
--- Cette police ne contient que l'alphabet latin.
+local TITLE_FILE, TEXT_FILE = "Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"
+-- Ces deux fichiers sont faits pour l'alphabet latin.
 local NOT_LATIN = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
+if NOT_LATIN[GetLocale()] then
+  TITLE_FILE = GameFontNormal:GetFont()
+  TEXT_FILE = TITLE_FILE
+end
 
-local function newFont(name, size, r, g, b)
-  local font = CreateFont(name)
-  local file = NOT_LATIN[GetLocale()] and GameFontNormal:GetFont() or "Fonts\\FRIZQT__.TTF"
+local function newFont(name, file, size, hex)
+  local font = CreateFont("CouchCraftFont" .. name)
   font:SetFont(file, size, "")
-  font:SetTextColor(r, g, b)
+  font:SetTextColor(color(hex):GetRGB())
   font:SetShadowColor(0, 0, 0, 1)
   font:SetShadowOffset(1, -1)
   return font
 end
 
 Theme.fonts = {
-  title = newFont("CouchCraftTitleFont", 15, 1, 0.82, 0),
-  section = newFont("CouchCraftSectionFont", 13, 1, 0.82, 0),
-  name = newFont("CouchCraftNameFont", 12, 1, 1, 1),
+  title = newFont("Title", TITLE_FILE, 16, "ffd100"),
+  section = newFont("Section", TITLE_FILE, 13, "ffd100"),
+  name = newFont("Name", TITLE_FILE, 12, "ffffff"),
+  gold = newFont("Gold", TEXT_FILE, 12, "ffd100"),
+  goldSmall = newFont("GoldSmall", TEXT_FILE, 11, "ffd100"),
+  white = newFont("White", TEXT_FILE, 12, "ffffff"),
+  whiteSmall = newFont("WhiteSmall", TEXT_FILE, 11, "ffffff"),
+  greySmall = newFont("GreySmall", TEXT_FILE, 11, "c7bfae"),
+  offSmall = newFont("OffSmall", TEXT_FILE, 11, "7d7a75"),
 }
 
 ---------------------------------------------------------------------------
--- Petit bouton rouge à flèche dorée
+-- Boutons rouges
 ---------------------------------------------------------------------------
-local ARROWS = { up = "128-RedButton-ArrowUpGlow", down = "128-RedButton-ArrowDown" }
+-- Dessine un cadre ou un bouton en rouge. Un bouton réagit au survol, au clic et au grisage.
+function Theme.red(frame, isButton)
+  Theme.border(frame, 1, "5c4c42")
+  local box = Theme.box(frame, "red", 1)
+  if not isButton then return end
 
-function Theme.arrowAtlas(direction, state)
-  return ARROWS[direction] .. (state or "")
+  local over, down = false, false
+  local function update()
+    if not frame:IsEnabled() then
+      box:SetStyle("redOff")
+    elseif down then
+      box:SetStyle("redPushed")
+    else
+      box:SetStyle(over and "redHover" or "red")
+    end
+  end
+  frame:HookScript("OnEnter", function() over = true; update() end)
+  frame:HookScript("OnLeave", function() over = false; update() end)
+  frame:HookScript("OnMouseDown", function() down = true; update() end)
+  frame:HookScript("OnMouseUp", function() down = false; update() end)
+  frame:HookScript("OnHide", function() over, down = false, false; update() end)
+  frame:HookScript("OnEnable", update)
+  frame:HookScript("OnDisable", update)
 end
 
--- Remplace le dessin d'une barre de défilement du jeu ; son fonctionnement ne change pas.
+-- Petit triangle doré au centre d'un cadre ; renvoie la fonction qui l'oriente ("up" ou "down").
+function Theme.triangle(frame, width, height)
+  local triangle = solid(frame, "OVERLAY", 1)
+  triangle:SetVertexColor(1, 0.72, 0.25)
+  triangle:SetSize(width, height)
+  triangle:SetPoint("CENTER")
+  -- On réunit au milieu les deux coins du haut ou du bas.
+  return function(direction)
+    local top, bottom = direction == "up" and width / 2 or 0, direction == "down" and width / 2 or 0
+    triangle:SetVertexOffset(UPPER_LEFT_VERTEX, top, 0)
+    triangle:SetVertexOffset(UPPER_RIGHT_VERTEX, -top, 0)
+    triangle:SetVertexOffset(LOWER_LEFT_VERTEX, bottom, 0)
+    triangle:SetVertexOffset(LOWER_RIGHT_VERTEX, -bottom, 0)
+  end
+end
+
+-- Carré rouge à triangle, purement décoratif : c'est le contrôle qui le porte qui reçoit les clics.
+function Theme.redSquare(parent, size, direction)
+  local square = CreateFrame("Frame", nil, parent)
+  square:SetSize(size, size)
+  Theme.red(square)
+  Theme.triangle(square, 7, 4)(direction)
+  return square
+end
+
+---------------------------------------------------------------------------
+-- Barre de défilement du jeu, redessinée ; son fonctionnement ne change pas
+---------------------------------------------------------------------------
 function Theme.scrollBar(bar)
   bar.Background:SetAlpha(0)
   bar.Backplate:SetAlpha(0)
 
-  local groove = bar.Track:CreateTexture(nil, "BACKGROUND")
-  groove:SetTexture(WHITE)
-  groove:SetVertexColor(0.09, 0.07, 0.04)
-  groove:SetWidth(7)
-  groove:SetPoint("TOP")
-  groove:SetPoint("BOTTOM")
+  local groove = CreateFrame("Frame", nil, bar.Track)
+  groove:SetFrameLevel(bar.Track:GetFrameLevel())
+  groove:SetWidth(9)
+  groove:SetPoint("TOP", 0, 2)
+  groove:SetPoint("BOTTOM", 0, -2)
+  Theme.box(groove, "field")
 
   local thumb = bar.Track.Thumb
   for _, key in ipairs({ "Begin", "Middle", "End" }) do thumb[key]:SetAlpha(0) end
-  local knob = thumb:CreateTexture(nil, "ARTWORK")
-  knob:SetTexture(WHITE)
-  knob:SetVertexColor(0.60, 0.52, 0.34)
+  local knob = solid(thumb, "ARTWORK", 1)
+  knob:SetVertexColor(color("a18e5e"):GetRGB())
   knob:SetWidth(5)
   knob:SetPoint("TOP", -2.5, 0)
   knob:SetPoint("BOTTOM", -2.5, 0)
@@ -166,15 +263,7 @@ function Theme.scrollBar(bar)
   local function dress(stepper, direction)
     stepper.Texture:SetAlpha(0)
     stepper.Overlay:SetAlpha(0)
-    local arrow = stepper:CreateTexture(nil, "ARTWORK")
-    arrow:SetSize(16, 16)
-    arrow:SetPoint("CENTER")
-    local function setState(state)
-      return function() arrow:SetAtlas(Theme.arrowAtlas(direction, state)) end
-    end
-    stepper:HookScript("OnMouseDown", setState("-Pressed"))
-    stepper:HookScript("OnMouseUp", setState())
-    setState()()
+    Theme.redSquare(stepper, 14, direction):SetPoint("CENTER")
   end
   dress(bar.Back, "up")
   dress(bar.Forward, "down")

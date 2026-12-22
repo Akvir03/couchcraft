@@ -42,7 +42,7 @@ end
 local function createRow(row)
   Widgets.expandableBackground(row, ROW_HEIGHT)
   row.arrow = Widgets.expandArrow(row, function() toggleRow(row) end)
-  row.arrow:SetPoint("TOPRIGHT", -5, -4)
+  row.arrow:SetPoint("TOPRIGHT", -6, -6)
 
   row.seen = Widgets.text(row, "whiteSmall")
   row.seen:SetPoint("TOPLEFT", row, "TOPRIGHT", -(ARROW_WIDTH + SEEN_WIDTH) + 6, -11)
@@ -134,7 +134,7 @@ function Tab.create(parent)
     ns.Window.refresh()
   end)
   online:SetPoint("RIGHT", withoutAddon, "LEFT", -(online.Text:GetStringWidth() + 18), 0)
-  local group = Widgets.groupDropdown(parent, 200, filters, ns.Window.refresh)
+  local group = Widgets.groupDropdown(parent, 170, filters, ns.Window.refresh)
   group:SetPoint("RIGHT", online, "LEFT", -12, 0)
   local search = Widgets.searchBox(parent, function(text)
     if text == filters.text then return end

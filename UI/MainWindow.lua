@@ -69,9 +69,9 @@ local function updateTabs()
     button:SetSize(button.label:GetStringWidth() + 30, selected and 29 or 25)
     button.background:SetStyle(selected and "tabSelected" or "tab")
     if selected then
-      button.label:SetTextColor(0.90, 0.87, 0.82)
+      button.label:SetTextColor(0.93, 0.89, 0.84)
     else
-      button.label:SetTextColor(0.78, 0.63, 0.16)
+      button.label:SetTextColor(0.80, 0.65, 0.16)
     end
   end
 end
@@ -118,16 +118,13 @@ local function createTabs()
     else
       button:SetPoint("TOPLEFT", frame.Tabs[index - 1], "TOPRIGHT", 2, 0)
     end
-    local shape = CreateFrame("Frame", nil, button, "BackdropTemplate")
+    local shape = CreateFrame("Frame", nil, button)
     shape:SetPoint("TOPLEFT", 0, 12)
     shape:SetPoint("BOTTOMRIGHT")
-    Theme.roundedBorder(shape, 12)
-    button.background = Theme.box(shape, "tab")
-    button.background.fill:ClearAllPoints()
-    button.background.fill:SetPoint("TOPLEFT", 2, -2)
-    button.background.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+    button.background = Theme.box(shape, "tab", 1)
+    Theme.border(shape, 2, "8f8262")
     button.label = ns.Widgets.text(shape, "goldSmall", "CENTER")
-    button.label:SetPoint("BOTTOM", 0, 9)
+    button.label:SetPoint("BOTTOM", 0, 8)
     button:SetScript("OnClick", function()
       PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
       Window.showTab(tab.key)
@@ -137,7 +134,7 @@ local function createTabs()
 end
 
 local function createFrame()
-  frame = CreateFrame("Frame", "CouchCraftFrame", UIParent, "BackdropTemplate")
+  frame = CreateFrame("Frame", "CouchCraftFrame", UIParent)
   frame:Hide()
   frame:SetToplevel(true)
   frame:SetClampedToScreen(true)
@@ -148,21 +145,23 @@ local function createFrame()
   medallion:SetFrameLevel(frame:GetFrameLevel() + 20)
 
   -- Plaque de titre, à cheval sur la bordure du haut
-  local plate = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+  local plate = CreateFrame("Frame", nil, frame)
   plate:SetSize(246, 30)
   plate:SetPoint("CENTER", frame, "TOP", 0, -2)
   plate:SetFrameLevel(frame:GetFrameLevel() + 20)
-  Theme.roundedBorder(plate, 12)
-  local plateFill = Theme.box(plate, "plate").fill
-  plateFill:ClearAllPoints()
-  plateFill:SetPoint("TOPLEFT", 2, -2)
-  plateFill:SetPoint("BOTTOMRIGHT", -2, 2)
+  Theme.box(plate, "plate", 1)
+  Theme.border(plate, 2, "9d8f73")
   local title = ns.Widgets.text(plate, "title", "CENTER")
   title:SetPoint("CENTER")
   title:SetText(L.ADDON_NAME)
 
-  local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", -5, -5)
+  local close = CreateFrame("Button", nil, frame)
+  close:SetSize(21, 21)
+  close:SetPoint("TOPRIGHT", -8, -8)
+  Theme.red(close, true)
+  close:SetNormalFontObject(Theme.fonts.title)
+  close:SetHighlightFontObject(Theme.fonts.title)
+  close:SetText("×")
   close:SetScript("OnClick", function() frame:Hide() end)
 
   frame.footerLeft = ns.Widgets.text(frame, "goldSmall")

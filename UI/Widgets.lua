@@ -16,19 +16,12 @@ local HEADER_HEIGHT = 20
 ---------------------------------------------------------------------------
 -- Textes et fonds
 ---------------------------------------------------------------------------
--- Styles : "gold" (intitulé), "white" (texte), "grey" (secondaire), "title" et "name" (empattements).
-local FONTS = {
-  gold = "GameFontNormal", goldSmall = "GameFontNormalSmall",
-  white = "GameFontHighlight", whiteSmall = "GameFontHighlightSmall",
-  greySmall = "GameFontHighlightSmall",
-}
-
+-- Styles : "gold" (intitulé), "white" (texte), "grey" (secondaire), "title", "section" et "name".
 function Widgets.text(parent, style, justify)
-  local text = parent:CreateFontString(nil, "ARTWORK", FONTS[style])
-  if Theme.fonts[style] then text:SetFontObject(Theme.fonts[style]) end
+  local text = parent:CreateFontString(nil, "ARTWORK")
+  text:SetFontObject(Theme.fonts[style])
   text:SetJustifyH(justify or "LEFT")
   text:SetWordWrap(false)
-  if style == "greySmall" then text:SetTextColor(0.72, 0.72, 0.72) end
   return text
 end
 
@@ -96,7 +89,7 @@ function Widgets.setSeen(text, member)
     text:SetTextColor(0.1, 1, 0.1)
   else
     text:SetText(ns.Text.ago(L, GetServerTime(), member.lastSeen))
-    text:SetTextColor(0.72, 0.72, 0.72)
+    text:SetTextColor(0.62, 0.60, 0.56)
   end
 end
 
@@ -108,11 +101,13 @@ end
 -- Boutons et contrôles
 ---------------------------------------------------------------------------
 function Widgets.button(parent, text, width, onClick)
-  local button = CreateFrame("Button", nil, parent, "SharedButtonSmallTemplate")
-  button:SetNormalFontObject("GameFontNormalSmall")
-  button:SetHighlightFontObject("GameFontHighlightSmall")
-  button:SetDisabledFontObject("GameFontDisableSmall")
-  button:SetSize(width, 23)
+  local button = CreateFrame("Button", nil, parent)
+  Theme.red(button, true)
+  button:SetNormalFontObject(Theme.fonts.goldSmall)
+  button:SetHighlightFontObject(Theme.fonts.whiteSmall)
+  button:SetDisabledFontObject(Theme.fonts.offSmall)
+  button:SetPushedTextOffset(1, -1)
+  button:SetSize(width, 21)
   button:SetText(text)
   button:SetScript("OnClick", function(self)
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
@@ -123,13 +118,13 @@ end
 
 function Widgets.checkbox(parent, label, onClick)
   local check = CreateFrame("CheckButton", nil, parent)
-  check:SetSize(16, 16)
+  check:SetSize(15, 15)
   Theme.box(check, "check")
   check:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
   local mark = check:GetCheckedTexture()
   mark:ClearAllPoints()
   mark:SetPoint("CENTER", 1, 1)
-  mark:SetSize(24, 24)
+  mark:SetSize(22, 22)
   check.Text = Widgets.text(check, "goldSmall")
   check.Text:SetPoint("LEFT", check, "RIGHT", 6, 0)
   check.Text:SetText(label)
@@ -167,6 +162,9 @@ function Widgets.searchBox(parent, onChanged)
   local box = CreateFrame("EditBox", nil, parent, "SearchBoxTemplate")
   box:SetHeight(20)
   Widgets.dressEditBox(box)
+  box:SetFontObject(Theme.fonts.whiteSmall)
+  box.Instructions:SetFontObject(Theme.fonts.greySmall)
+  box.Instructions:SetTextColor(0.5, 0.48, 0.45)
   box.Instructions:SetText(L.SEARCH)
   box:HookScript("OnTextChanged", function(self) onChanged(strtrim(self:GetText())) end)
   return box
@@ -175,17 +173,15 @@ end
 -- options : prefix (facultatif), values() -> { { value =, text = } }, get(), set(value)
 function Widgets.dropdown(parent, width, options)
   local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-  dropdown:SetSize(width, 22)
+  dropdown:SetSize(width, 21)
 
   -- Fond noir et flèche rouge à la place du dessin d'origine
   dropdown.Background:SetAlpha(0)
   dropdown.Arrow:SetAlpha(0)
   Theme.box(dropdown, "field")
-  local arrow = dropdown:CreateTexture(nil, "OVERLAY")
-  arrow:SetSize(22, 22)
-  arrow:SetPoint("RIGHT")
-  arrow:SetAtlas(Theme.arrowAtlas("down"))
-  dropdown.Text:SetFontObject("GameFontHighlightSmall")
+  local arrow = Theme.redSquare(dropdown, 18, "down")
+  arrow:SetPoint("RIGHT", -2, 0)
+  dropdown.Text:SetFontObject(Theme.fonts.whiteSmall)
   dropdown.Text:ClearAllPoints()
   dropdown.Text:SetPoint("LEFT", 9, 0)
   dropdown.Text:SetPoint("RIGHT", arrow, "LEFT", -3, 0)
@@ -230,14 +226,13 @@ end
 -- Flèche qui déplie ou replie une ligne.
 function Widgets.expandArrow(parent, onClick)
   local arrow = CreateFrame("Button", nil, parent)
-  arrow:SetSize(24, 24)
+  arrow:SetSize(20, 20)
   arrow:SetScript("OnClick", onClick)
+  Theme.red(arrow, true)
+  local point = Theme.triangle(arrow, 8, 5)
 
   function arrow:SetExpanded(expanded)
-    local direction = expanded and "up" or "down"
-    self:SetNormalAtlas(Theme.arrowAtlas(direction))
-    self:SetPushedAtlas(Theme.arrowAtlas(direction, "-Pressed"))
-    self:SetHighlightAtlas(Theme.arrowAtlas(direction, "-Highlight"), "ADD")
+    point(expanded and "up" or "down")
   end
   return arrow
 end
