@@ -31,7 +31,7 @@ describe("LiveData.build", function()
     db.mine[ALT] = { lastSeen = NOW - 3600, scans = {} }
     ns.Store.saveRecipe(db, 10, { itemID = 13510, skillLineID = ALCHEMY, reagents = {} }, "frFR", "Flacon")
     ns.Store.saveRecipe(db, 20, { skillLineID = COOKING, reagents = {} }, "frFR", "Sans objet")
-    data = ns.LiveData.build(db, ME)
+    data = ns.LiveData.build(db, ME, { groups = {}, members = {} })
   end)
 
   it("met mon personnage en premier, puis les autres par ordre alphabétique", function()
@@ -48,6 +48,29 @@ describe("LiveData.build", function()
     assert.is_true(data.members[1].online)
     assert.is_false(data.members[3].online)
     assert.equals(NOW - 3600, data.members[3].lastSeen)
+  end)
+
+  it("ajoute les groupes, la présence et les membres sans l'addon", function()
+    db.characters[OTHER].guild = 11
+    db.characters[OTHER].communities = { [22] = true, [99] = true }
+    db.presence[ALT], db.presence[OTHER] = { seen = NOW - 10 }, { since = NOW }
+    local groups = { { id = 11, name = "Guilde" }, { id = 22, name = "Amis" } }
+    data = ns.LiveData.build(db, ME, {
+      groups = groups,
+      members = {
+        [OTHER] = { class = "DRUID", online = true, groups = { 11 } },
+        ["Sans Addon"] = { class = "ROGUE", online = false, lastSeen = NOW - 7, groups = { 22 } },
+      },
+    })
+    assert.equals(groups, data.groups)
+    local byName = {}
+    for _, member in ipairs(data.members) do byName[member.name] = member end
+    assert.is_true(byName[OTHER].online)
+    assert.same({ 11, 22 }, byName[OTHER].groups)
+    assert.equals(NOW - 10, byName[ALT].lastSeen)
+    assert.is_nil(byName["Sans Addon"].professions)
+    assert.same({ 22 }, byName["Sans Addon"].groups)
+    assert.equals(NOW - 7, byName["Sans Addon"].lastSeen)
   end)
 
   it("range les métiers principaux avant les secondaires", function()

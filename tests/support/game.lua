@@ -7,6 +7,9 @@ return function()
     window = nil,      -- skillLine du métier ouvert
     recipes = {},      -- [skillLine] = { { id, name, learned, itemID, reagents }… }
     schematicCalls = 0,
+    guild = nil, inGuild = nil, -- numéro de la guilde ; inGuild : réponse de IsInGuild si elle diffère
+    clubs = {},        -- [clubId] = { name, community, needsFocus, members = { { name, presence… }… } }
+    focused = {}, chatLocked = false,
   }
   local frames, timers = {}, {}
 
@@ -97,12 +100,13 @@ return function()
     end,
     GetRecipeInfo = function(recipeID)
       local recipe = find(recipeID)
-      if recipe.unavailable then return nil end
+      if not recipe or recipe.unavailable then return nil end
       return { recipeID = recipeID, name = recipe.name, learned = recipe.learned }
     end,
     GetRecipeSchematic = function(recipeID)
       game.schematicCalls = game.schematicCalls + 1
       local recipe = find(recipeID)
+      if not recipe then return nil end
       local slots = {}
       for _, reagent in ipairs(recipe.reagents or {}) do
         slots[#slots + 1] = {
@@ -113,5 +117,44 @@ return function()
       return { outputItemID = recipe.itemID, reagentSlotSchematics = slots }
     end,
   }
+  Enum = {
+    ClubType = { BattleNet = 0, Character = 1, Guild = 2, Other = 3 },
+    ClubMemberPresence = { Unknown = 0, Online = 1, OnlineMobile = 2, Offline = 3, Away = 4, Busy = 5 },
+  }
+  local function readable(clubId) return not game.clubs[clubId].needsFocus or game.focused[clubId] end
+  C_Club = {
+    GetGuildClubId = function() return game.guild end,
+    GetSubscribedClubs = function()
+      local clubs = {}
+      for clubId, club in pairs(game.clubs) do
+        clubs[#clubs + 1] = { clubId = clubId, name = club.name, clubType = club.community and 1 or 2 }
+      end
+      return clubs
+    end,
+    GetClubInfo = function(clubId) return game.clubs[clubId] and { name = game.clubs[clubId].name } end,
+    FocusMembers = function(clubId) game.focused[clubId] = true end,
+    AreMembersReady = function(clubId) return readable(clubId) and not game.clubs[clubId].loading end,
+    GetClubMembers = function(clubId)
+      local ids = {}
+      for index in ipairs(game.clubs[clubId].members) do ids[index] = index end
+      return ids
+    end,
+    GetMemberInfo = function(clubId, memberId)
+      local member = game.clubs[clubId].members[memberId]
+      if not member then return nil end
+      local info = { presence = member.presence or 1, classID = member.classID }
+      for key, value in pairs(member) do info[key] = value end
+      if not readable(clubId) then info.name, info.presence = nil, 0 end
+      return info
+    end,
+  }
+  C_CreatureInfo = { GetClassInfo = function(classID)
+    return classID == 8 and { classFile = "MAGE" } or classID == 4 and { classFile = "ROGUE" } or nil
+  end }
+  C_ChatInfo = { InChatMessagingLockdown = function() return game.chatLocked end }
+  function IsInGuild()
+    if game.inGuild ~= nil then return game.inGuild end
+    return game.guild ~= nil
+  end
   return game
 end

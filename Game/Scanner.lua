@@ -10,7 +10,6 @@ local GROUP_DELAY = 0.3             -- réunit les événements qui arrivent en 
 local READY_DELAY, READY_TRIES = 0.25, 40
 
 local absences = {}                 -- métiers absents en attente de confirmation
-local described = {}                -- recettes déjà décrites depuis la connexion
 local windowOpen = false
 local planned = {}                  -- lectures déjà programmées
 local postponed = {}                -- lectures à reprendre après le combat
@@ -93,21 +92,6 @@ local function isMine()
     or C_TradeSkillUI.IsTradeSkillGuildMember() or C_TradeSkillUI.IsNPCCrafting())
 end
 
-local function describeRecipe(recipeID, skillLine, name)
-  if described[recipeID] then return false end
-  described[recipeID] = true
-  local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
-  local reagents = {}
-  for _, slot in ipairs(schematic.reagentSlotSchematics) do
-    local reagent = slot.reagents[1]
-    if slot.required and reagent and reagent.itemID then
-      reagents[#reagents + 1] = { itemID = reagent.itemID, quantity = slot.quantityRequired }
-    end
-  end
-  local recipe = { itemID = schematic.outputItemID, skillLineID = skillLine, reagents = reagents }
-  return ns.Store.saveRecipe(ns.db, recipeID, recipe, GetLocale(), name)
-end
-
 -- Recettes apprises. Le jeu donne aussi celles que je ne connais pas.
 local function learnedRecipes(recipeIDs, profession, skillLine)
   local known = {}
@@ -117,7 +101,7 @@ local function learnedRecipes(recipeIDs, profession, skillLine)
     local info = C_TradeSkillUI.GetRecipeInfo(recipeID)
     if info and info.learned then
       learned[#learned + 1] = recipeID
-      if describeRecipe(recipeID, skillLine, info.name) then dictionaryChanged = true end
+      if ns.RecipeBook.describe(recipeID, skillLine, info.name) then dictionaryChanged = true end
     elseif not info and known[recipeID] then
       learned[#learned + 1] = recipeID -- pas de réponse cette fois : on ne l'oublie pas
     end

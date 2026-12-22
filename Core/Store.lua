@@ -147,7 +147,7 @@ end
 
 -- groups : { guild, communities = { [clubId] = true } }, les groupes réels du personnage
 function Store.setGroups(db, name, groups, now)
-  db.mine[name] = db.mine[name] or {}
+  db.mine[name] = db.mine[name] or { scans = {} }
   db.mine[name].groups = groups
   local profile = Store.copyCharacter(db, name)
   return profile ~= nil and Store.saveCharacter(db, name, profile, now)

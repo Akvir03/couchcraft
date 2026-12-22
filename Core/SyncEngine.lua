@@ -190,6 +190,14 @@ function Engine:startGroup(id)
   self.env.after(self.env.random(START_MIN, START_MAX), function() self:hello(id) end)
 end
 
+-- À appeler quand les groupes cochés ont changé.
+function Engine:groupsChanged()
+  for _, id in ipairs(sortedKeys(self.states)) do
+    if not self:group(id) then self.states[id] = nil end
+  end
+  for _, group in ipairs(self.env.groups()) do self:startGroup(group.id) end
+end
+
 function Engine:start()
   for name, kind in pairs(self.env.kinds) do self.announced[name] = kind.mine() end
   for _, group in ipairs(self.env.groups()) do self:startGroup(group.id) end
@@ -216,8 +224,9 @@ end
 
 -- Prend l'empreinte la plus répandue parmi celles qui diffèrent de la mienne.
 function Engine:choose(id)
+  if not self:group(id) then return end
   local state = self:state(id)
-  if state.exchange or not self:group(id) then return end
+  if state.exchange then return end
   local mine, byPrint, best = self:prints(id), {}, nil
   for _, name in ipairs(sortedKeys(state.offers)) do
     if differs(mine, state.offers[name]) then
@@ -249,8 +258,8 @@ function Engine:watch(id, exchange)
   exchange.step = (exchange.step or 0) + 1
   local step = exchange.step
   self.env.after(EXCHANGE_TIMEOUT, function()
-    local state = self:state(id)
-    if state.exchange ~= exchange or exchange.step ~= step then return end
+    local state = self.states[id]
+    if not state or state.exchange ~= exchange or exchange.step ~= step then return end
     state.exchange, state.failed = nil, true
     self:choose(id)
   end)
