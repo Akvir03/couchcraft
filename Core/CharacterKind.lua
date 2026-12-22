@@ -1,5 +1,5 @@
 -- Fiches de personnages, vues par le moteur de synchro. Module pur, sans API du jeu.
--- Les commandes et les demandes de liaison auront leur propre module, avec les mêmes fonctions.
+-- Chaque sorte de données a son module, avec les mêmes fonctions (voir Links.lua).
 local _, ns = ...
 local Store = ns.Store
 

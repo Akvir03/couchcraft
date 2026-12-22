@@ -3,7 +3,7 @@ local loadAddon = require("addon")
 
 local FILES = {
   "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Digest.lua", "Core/Store.lua",
-  "Core/Protocol.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/SyncEngine.lua",
+  "Core/Protocol.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/Links.lua", "Core/SyncEngine.lua",
 }
 
 local function copy(value)
@@ -164,6 +164,7 @@ return function(options)
     })
     env.post = function(target, key, build) player.outbox:add({ target = target, key = key, build = build }) end
     env.kinds = { character = ns.CharacterKind.new(player.db, env) }
+    env.kinds.link = ns.Links.newKind(player.db, env, env.kinds.character)
     return ns.SyncEngine.new(env)
   end
 

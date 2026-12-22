@@ -1,7 +1,7 @@
 local load = require("addon")
 
 -- Clés construites dans le code : L["STATUS_" .. x], ou données par leur nom.
-local PREFIXES = { "^STATUS_", "^REAGENTS_", "^SCAN_RESULT_" }
+local PREFIXES = { "^STATUS_", "^REAGENTS_", "^SCAN_RESULT_", "^LINK_RESULT_" }
 
 local function read(path)
   local file = assert(io.open(path, "rb"))
@@ -51,6 +51,9 @@ describe("Textes français", function()
   it("a un texte pour chaque résultat de scan", function()
     for _, result in ipairs({ "changed", "same", "foreign", "unknown", "empty", "notReady" }) do
       assert.is_true(rawget(texts, "SCAN_RESULT_" .. result) ~= nil)
+    end
+    for _, result in ipairs({ "saved", "same", "invalid", "optedOut", "notShared" }) do
+      assert.is_true(rawget(texts, "LINK_RESULT_" .. result) ~= nil)
     end
   end)
 end)

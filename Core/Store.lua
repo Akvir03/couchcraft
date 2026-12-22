@@ -81,6 +81,12 @@ function Store.prepare(saved, now)
   end
   for _, name in ipairs(broken) do db.characters[name] = nil end
 
+  local oldLinks = {}
+  for uid, request in pairs(db.linkRequests) do
+    if not ns.Links.check(request, now) then oldLinks[#oldLinks + 1] = uid end
+  end
+  for _, uid in ipairs(oldLinks) do db.linkRequests[uid] = nil end
+
   local expired = {}
   for name, trace in pairs(db.forgotten) do
     if now - trace.removedAt > FORGET_AFTER then expired[#expired + 1] = name end

@@ -45,6 +45,11 @@ describe("Debug.lines", function()
     assert.equals("Synchro. externe : 1 icône, 2 noms de composants", lines()[2])
   end)
 
+  it("compte les demandes de liaison connues", function()
+    db.linkRequests.abc = { code = "ABC234" }
+    assert.equals("Demandes de liaison connues : 1", lines()[2])
+  end)
+
   it("donne le numéro de chaque groupe, même très grand", function()
     assert.same({ "Guilde A (guilde) : 123456789012345", "Amis (communauté) : 22" }, ns.Debug.groupLines({
       { id = 123456789012345, name = "Guilde A", isGuild = true }, { id = 22, name = "Amis", isGuild = false },

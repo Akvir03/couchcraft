@@ -39,6 +39,7 @@ function Debug.lines(db, lastScan, formatDate)
     lines[2] = L.DEBUG_EXTERNAL:format(Text.count(size(db.external.icons), L.ICONS_ONE, L.ICONS_MANY),
       Text.count(size(db.external.items), L.REAGENT_NAMES_ONE, L.REAGENT_NAMES_MANY))
   end
+  if next(db.linkRequests) then lines[#lines + 1] = L.DEBUG_LINKS:format(size(db.linkRequests)) end
   local names = {}
   for name in pairs(db.characters) do names[#names + 1] = name end
   table.sort(names)

@@ -194,7 +194,12 @@ local function createExternal(panel)
   Widgets.dressEditBox(code)
   code:SetMaxLetters(16)
   code:SetPoint("LEFT", label, "RIGHT", 16, 0)
-  local link = Widgets.button(panel, L.LINK, 80, ns.notAvailable)
+  local function requestLink()
+    if ns.requestLink(code:GetText()) then code:SetText("") end
+    code:ClearFocus()
+  end
+  code:SetScript("OnEnterPressed", requestLink)
+  local link = Widgets.button(panel, L.LINK, 80, requestLink)
   link:SetPoint("LEFT", code, "RIGHT", 8, 0)
   controls[#controls + 1] = function()
     code:SetEnabled(enabled())

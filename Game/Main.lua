@@ -73,6 +73,15 @@ local function printLines(lines)
   for _, line in ipairs(lines) do ns.print(line) end
 end
 
+-- Aussi appelé par le bouton « Lier » des options. Renvoie vrai si le code est enregistré.
+function ns.requestLink(text)
+  local result = ns.Links.request(ns.db, text, GetServerTime(), function() ns.ExternalBook.setEnabled(true) end)
+  ns.print(L["LINK_RESULT_" .. result])
+  if result == "invalid" or result == "optedOut" then return false end
+  ns.dataChanged()
+  return true
+end
+
 local commands = {
   [""] = function() ns.Window.toggle() end,
   ["debug"] = function() printLines(ns.Debug.lines(ns.db, ns.Scanner.last, formatDate)) end,
@@ -93,13 +102,20 @@ end
 SLASH_COUCHCRAFT1 = "/couch"
 SLASH_COUCHCRAFT2 = "/couchcraft"
 SlashCmdList["COUCHCRAFT"] = function(text)
-  local command = commands[strtrim(text):lower():gsub("%s+", " ")]
+  local wanted = strtrim(text):lower():gsub("%s+", " ")
+  local code = wanted:match("^lier (.+)$")
+  if code then
+    ns.requestLink(code)
+    return
+  end
+  local command = commands[wanted]
   if command then
     command()
     return
   end
   ns.print(L.HELP_TOGGLE)
   ns.print(L.HELP_GROUPS)
+  ns.print(L.HELP_LINK)
   ns.print(L.HELP_DEBUG)
   ns.print(L.HELP_DEBUG_SYNC)
   if commands.demo then ns.print(L.HELP_DEMO) end
