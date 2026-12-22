@@ -10,7 +10,7 @@ Profile.ABSENCE_DELAY = 10
 
 local MAX_CLOCK_GAP = 300 -- avance tolérée sur l'heure du serveur, en secondes
 local MAX_PROFESSIONS, MAX_RECIPES = 20, 3000
-local MAX_COMMUNITIES, MAX_NAME = 100, 80
+local MAX_COMMUNITIES, MAX_NAME, MAX_UID = 100, 80, 64
 
 function Profile.new(class)
   return { class = class, communities = {}, noExternal = false, professions = {} }
@@ -85,6 +85,11 @@ function Profile.isName(text)
   return type(text) == "string" and text ~= "" and #text <= MAX_NAME and not text:find("[|%c]")
 end
 
+-- Identifiant de compte : absent, ou des chiffres hexadécimaux
+local function isUid(uid)
+  return uid == nil or type(uid) == "string" and #uid <= MAX_UID and uid:find("^%x+$") ~= nil
+end
+
 local function hasGroups(profile)
   if profile.guild ~= nil and type(profile.guild) ~= "number" then return false end
   local count = 0
@@ -114,7 +119,9 @@ function Profile.check(profile, now)
     or type(profile.professions) ~= "table" then
     return false
   end
-  if profile.updatedAt > now + MAX_CLOCK_GAP or not hasGroups(profile) then return false end
+  if profile.updatedAt > now + MAX_CLOCK_GAP or not hasGroups(profile) or not isUid(profile.accountUid) then
+    return false
+  end
   local count = 0
   for skillLine, profession in pairs(profile.professions) do
     count = count + 1
@@ -128,7 +135,7 @@ function Profile.clean(received, now)
   if not Profile.check(received, now) then return nil end
   local profile = Profile.new(received.class)
   profile.guild, profile.noExternal = received.guild, received.noExternal == true
-  profile.accountUid = type(received.accountUid) == "string" and received.accountUid or nil
+  profile.accountUid = received.accountUid
   profile.signature, profile.updatedAt = received.signature, received.updatedAt
   for clubId in pairs(received.communities) do profile.communities[clubId] = true end
   for skillLine, profession in pairs(received.professions) do

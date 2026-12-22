@@ -64,6 +64,82 @@ describe("Partage des fiches", function()
     end)
   end)
 
+  describe("identifiant de compte", function()
+    local created
+
+    local function setExternal(enabled, now)
+      Store.setExternalSync(db, enabled, now, function()
+        created = created + 1
+        return "abc" .. created
+      end)
+    end
+
+    before_each(function()
+      created = 0
+      saveMine("Moi Un")
+      Store.receive(db, "Ana Un", received(), "Moi Un", NOW)
+    end)
+
+    it("n'existe pas tant que la synchronisation externe est désactivée", function()
+      assert.is_nil(db.accountUid)
+      assert.is_nil(db.external)
+      assert.is_nil(db.characters["Moi Un"].accountUid)
+    end)
+
+    it("n'est inscrit que sur mes personnages", function()
+      setExternal(true, NOW + 1)
+      assert.equals("abc1", db.characters["Moi Un"].accountUid)
+      assert.equals(NOW + 1, db.characters["Moi Un"].updatedAt)
+      assert.is_nil(db.characters["Ana Un"].accountUid)
+    end)
+
+    it("disparaît des fiches à la désactivation, et revient à l'identique", function()
+      setExternal(true, NOW + 1)
+      setExternal(false, NOW + 2)
+      assert.is_nil(db.characters["Moi Un"].accountUid)
+      assert.is_nil(db.external)
+      setExternal(true, NOW + 3)
+      assert.equals("abc1", db.characters["Moi Un"].accountUid)
+    end)
+
+    it("n'est pas inscrit si je ne partage rien en dehors du jeu", function()
+      setExternal(true, NOW + 1)
+      Store.setNoExternal(db, true, NOW + 2)
+      assert.is_nil(db.characters["Moi Un"].accountUid)
+    end)
+
+    it("disparaît aussi avec les valeurs par défaut", function()
+      setExternal(true, NOW + 1)
+      Store.resetOptions(db, NOW + 2)
+      assert.is_nil(db.characters["Moi Un"].accountUid)
+      assert.is_nil(db.external)
+    end)
+
+    it("ne change pas la fiche quand on réactive sans raison", function()
+      setExternal(true, NOW + 1)
+      setExternal(true, NOW + 50)
+      assert.equals(NOW + 1, db.characters["Moi Un"].updatedAt)
+    end)
+
+    it("est tiré au hasard, sans rien du joueur", function()
+      local values = { 0, 65535, 1, 2, 3, 4, 5, 255 }
+      local index = 0
+      local uid = Store.newUid(function(low, high)
+        assert.same({ 0, 65535 }, { low, high })
+        index = index + 1
+        return values[index]
+      end)
+      assert.equals("0000ffff000100020003000400" .. "0500ff", uid)
+    end)
+
+    it("refuse une fiche reçue avec un identifiant au mauvais format", function()
+      for _, uid in ipairs({ "Nom#1234", ("a"):rep(65), "" }) do
+        assert.is_false((Store.receive(db, "Bo Deux", received({ accountUid = uid }), "Moi Un", NOW)))
+      end
+      assert.is_true((Store.receive(db, "Bo Deux", received({ accountUid = "0af3" }), "Moi Un", NOW)))
+    end)
+  end)
+
   describe("réception", function()
     it("accepte une fiche nouvelle ou plus récente", function()
       assert.is_true((Store.receive(db, "Ana Un", received(), "Moi Un", NOW)))

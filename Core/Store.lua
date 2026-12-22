@@ -99,8 +99,11 @@ end
 
 -- Reporte mes options sur la fiche d'un de mes personnages : retrait et groupes cochés.
 -- Une communauté est désignée par son numéro seul : son nom ne regarde pas les autres groupes.
+-- L'identifiant de compte relie mes personnages entre eux : il ne sort que si c'est utile.
 local function applyOptions(db, record, profile)
   profile.noExternal = db.options.noExternal
+  local isExternal = db.options.externalSync and not db.options.noExternal
+  profile.accountUid = isExternal and db.accountUid or nil
   if not record.groups then return end -- groupes pas encore lus
   profile.guild = db.options.shareGuild and record.groups.guild or nil
   profile.communities = {}
@@ -135,13 +138,33 @@ function Store.setNoExternal(db, noExternal, now)
   Store.refreshMine(db, now)
 end
 
+-- Identifiant aléatoire : 32 chiffres hexadécimaux, sans rapport avec le compte ni le joueur.
+function Store.newUid(random)
+  local parts = {}
+  for index = 1, 8 do parts[index] = ("%04x"):format(random(0, 65535)) end
+  return table.concat(parts)
+end
+
+-- external : { icons = { [recipeID] = numéro }, items = { [itemID] = { [langue] = nom } } }
+-- N'existe que si l'option est activée. L'identifiant de compte, lui, est gardé sur ce PC.
+function Store.setExternalSync(db, enabled, now, createUid)
+  db.options.externalSync = enabled
+  if enabled then
+    db.accountUid = db.accountUid or createUid()
+    db.external = fill(type(db.external) == "table" and db.external or {}, { icons = {}, items = {} })
+  else
+    db.external = nil
+  end
+  Store.refreshMine(db, now)
+end
+
 function Store.setShared(db, clubId, shared, now)
   db.options.shareCommunities[clubId] = shared or nil
   Store.refreshMine(db, now)
 end
 
 function Store.resetOptions(db, now)
-  db.options = copy(DEFAULT_OPTIONS)
+  db.options, db.external = copy(DEFAULT_OPTIONS), nil
   Store.refreshMine(db, now)
 end
 

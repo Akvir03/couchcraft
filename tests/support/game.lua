@@ -7,6 +7,8 @@ return function()
     window = nil,      -- skillLine du métier ouvert
     recipes = {},      -- [skillLine] = { { id, name, learned, itemID, reagents }… }
     schematicCalls = 0,
+    items = {},        -- [itemID] = { name, loaded, missing }
+    itemRequests = 0,
     guild = nil, inGuild = nil, -- numéro de la guilde ; inGuild : réponse de IsInGuild si elle diffère
     clubs = {},        -- [clubId] = { name, community, needsFocus, members = { { name, presence… }… } }
     focused = {}, chatLocked = false,
@@ -101,7 +103,7 @@ return function()
     GetRecipeInfo = function(recipeID)
       local recipe = find(recipeID)
       if not recipe or recipe.unavailable then return nil end
-      return { recipeID = recipeID, name = recipe.name, learned = recipe.learned }
+      return { recipeID = recipeID, name = recipe.name, learned = recipe.learned, icon = recipe.icon }
     end,
     GetRecipeSchematic = function(recipeID)
       game.schematicCalls = game.schematicCalls + 1
@@ -115,6 +117,22 @@ return function()
         }
       end
       return { outputItemID = recipe.itemID, reagentSlotSchematics = slots }
+    end,
+  }
+  -- Un objet jamais vu n'a pas de nom : le jeu le charge sur demande, puis prévient.
+  C_Item = {
+    GetItemNameByID = function(itemID)
+      local item = game.items[itemID]
+      return item and item.loaded and item.name or nil
+    end,
+    RequestLoadItemDataByID = function(itemID)
+      game.itemRequests = game.itemRequests + 1
+      C_Timer.After(0.5, function()
+        local item = game.items[itemID]
+        local success = item ~= nil and not item.missing
+        if success then item.loaded = true end
+        game.fire("ITEM_DATA_LOAD_RESULT", itemID, success)
+      end)
     end,
   }
   Enum = {
