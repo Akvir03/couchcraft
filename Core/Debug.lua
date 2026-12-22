@@ -35,6 +35,10 @@ function Debug.lines(db, lastScan, formatDate)
       Text.count(size(db.recipes), L.RECIPES_ONE, L.RECIPES_MANY),
     }, L.CHAT_SEPARATOR),
   }
+  if db.external then
+    lines[2] = L.DEBUG_EXTERNAL:format(Text.count(size(db.external.icons), L.ICONS_ONE, L.ICONS_MANY),
+      Text.count(size(db.external.items), L.REAGENT_NAMES_ONE, L.REAGENT_NAMES_MANY))
+  end
   local names = {}
   for name in pairs(db.characters) do names[#names + 1] = name end
   table.sort(names)
@@ -46,6 +50,16 @@ function Debug.lines(db, lastScan, formatDate)
     end
   end
   lines[#lines + 1] = describeScan(lastScan, formatDate)
+  return lines
+end
+
+-- Texte de /couch groupes. groups : { id, name, isGuild }…
+function Debug.groupLines(groups)
+  local lines = {}
+  for index, group in ipairs(groups) do
+    lines[index] = (group.isGuild and L.GROUP_GUILD or L.GROUP_COMMUNITY):format(group.name, group.id)
+  end
+  if #lines == 0 then lines[1] = L.GROUPS_NONE end
   return lines
 end
 

@@ -22,6 +22,7 @@ function ns.dataChanged()
   refreshPlanned = true
   C_Timer.After(REFRESH_DELAY, function()
     refreshPlanned = false
+    ns.ExternalBook.update()
     ns.loadData()
     ns.Window.refresh()
   end)
@@ -50,6 +51,7 @@ end
 
 function handlers.PLAYER_LOGIN()
   ns.me = playerName()
+  ns.ExternalBook.start()
   ns.loadData()
   ns.Sync.start()
   ns.Roster.start()
@@ -74,6 +76,7 @@ end
 local commands = {
   [""] = function() ns.Window.toggle() end,
   ["debug"] = function() printLines(ns.Debug.lines(ns.db, ns.Scanner.last, formatDate)) end,
+  ["groupes"] = function() printLines(ns.Debug.groupLines(ns.Roster.view().groups)) end,
   ["debug sync"] = function() printLines(ns.Debug.syncLines(ns.Sync.report(), formatDate)) end,
 }
 
@@ -96,6 +99,7 @@ SlashCmdList["COUCHCRAFT"] = function(text)
     return
   end
   ns.print(L.HELP_TOGGLE)
+  ns.print(L.HELP_GROUPS)
   ns.print(L.HELP_DEBUG)
   ns.print(L.HELP_DEBUG_SYNC)
   if commands.demo then ns.print(L.HELP_DEMO) end

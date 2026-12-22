@@ -179,7 +179,10 @@ end
 
 local function createExternal(panel)
   local function enabled() return ns.db.options.externalSync end
-  addOption(panel, L.EXTERNAL_ENABLE, "externalSync")
+  addCheckbox(panel, L.EXTERNAL_ENABLE, enabled, function(checked)
+    ns.ExternalBook.setEnabled(checked)
+    ns.dataChanged()
+  end)
   addHelp(panel, L.EXTERNAL_HELP)
 
   local label = Widgets.text(panel, "goldSmall")
@@ -199,7 +202,8 @@ local function createExternal(panel)
   end
 
   addOption(panel, L.EXTERNAL_RELAY, "relay", 0, enabled)
-  addButton(panel, L.SEND_NOW, 210, ns.notAvailable, function()
+  -- Le jeu n'écrit ses données sur le disque qu'à la déconnexion ou au rechargement.
+  addButton(panel, L.SEND_NOW, 210, function() C_UI.Reload() end, function()
     return ns.db.options.externalSync and ns.db.options.relay
   end)
 end

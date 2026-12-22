@@ -39,6 +39,19 @@ describe("Debug.lines", function()
     }, lines({ at = NOW + 7, result = "same", skillLine = ALCHEMY, learned = 2, total = 5 }))
   end)
 
+  it("résume la synchronisation externe seulement si elle est activée", function()
+    ns.Store.setExternalSync(db, true, NOW, function() return "abc" end)
+    db.external.icons[1], db.external.items[5], db.external.items[6] = 134842, { frFR = "Herbe" }, { frFR = "Fiole" }
+    assert.equals("Synchro. externe : 1 icône, 2 noms de composants", lines()[2])
+  end)
+
+  it("donne le numéro de chaque groupe, même très grand", function()
+    assert.same({ "Guilde A (guilde) : 123456789012345", "Amis (communauté) : 22" }, ns.Debug.groupLines({
+      { id = 123456789012345, name = "Guilde A", isGuild = true }, { id = 22, name = "Amis", isGuild = false },
+    }))
+    assert.same({ "Aucun groupe trouvé. Réessaie dans quelques secondes." }, ns.Debug.groupLines({}))
+  end)
+
   it("explique un scan sans résultat", function()
     assert.equals("Dernier scan (t0) : métier d'un autre joueur, ignoré",
       lines({ at = NOW, result = "foreign" })[2])
