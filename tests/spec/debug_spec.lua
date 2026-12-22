@@ -11,7 +11,7 @@ describe("Debug.lines", function()
   end
 
   before_each(function()
-    ns = load("Locales/frFR.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua",
+    ns = load("Locales/frFR.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Orders.lua",
       "Core/Text.lua", "Core/Debug.lua")
     db = ns.Store.prepare(nil, NOW)
   end)

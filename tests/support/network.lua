@@ -3,7 +3,8 @@ local loadAddon = require("addon")
 
 local FILES = {
   "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Digest.lua", "Core/Store.lua",
-  "Core/Protocol.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/Links.lua", "Core/SyncEngine.lua",
+  "Core/Protocol.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/Links.lua", "Core/Orders.lua",
+  "Core/SyncEngine.lua",
 }
 
 local function copy(value)
@@ -20,6 +21,7 @@ return function(options)
     ns = ns, now = 1795213500, loss = options.loss or 0, players = {}, groups = {},
     sent = {},       -- [type] = nombre de messages envoyés
     transfers = 0,   -- fiches reçues, tous joueurs confondus
+    orderTransfers = 0, -- commandes reçues, tous joueurs confondus
     leaks = {},      -- fiches ou messages arrivés là où ils ne devraient pas
     log = {},
   }
@@ -68,6 +70,11 @@ return function(options)
     for id, item in pairs(message.items and message.items.character or {}) do
       network.transfers = network.transfers + 1
       if not belongs(item, message.group) then network.leaks[#network.leaks + 1] = id .. " hors du groupe" end
+    end
+    for id, order in pairs(message.items and message.items.order or {}) do
+      network.orderTransfers = network.orderTransfers + 1
+      local members = network.groups[message.group].members
+      if not members[order.from] or not members[order.to] then network.leaks[#network.leaks + 1] = id .. " hors du groupe" end
     end
     for id in pairs(message.index and message.index.character or {}) do
       if not network.groups[message.group].members[id] then network.leaks[#network.leaks + 1] = id .. " listé" end
@@ -165,6 +172,7 @@ return function(options)
     env.post = function(target, key, build) player.outbox:add({ target = target, key = key, build = build }) end
     env.kinds = { character = ns.CharacterKind.new(player.db, env) }
     env.kinds.link = ns.Links.newKind(player.db, env, env.kinds.character)
+    env.kinds.order = ns.Orders.newKind(player.db, env, env.kinds.character)
     return ns.SyncEngine.new(env)
   end
 
@@ -186,7 +194,7 @@ return function(options)
   end
 
   function network.resetCounters()
-    network.sent, network.transfers, network.log = {}, 0, {}
+    network.sent, network.transfers, network.orderTransfers, network.log = {}, 0, 0, {}
   end
 
   -- Vrai si tous les joueurs connectés du groupe connaissent la dernière fiche de chacun de ses membres.

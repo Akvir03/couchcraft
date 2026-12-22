@@ -14,7 +14,7 @@ describe("Demande de liaison", function()
   local function request(text, now) return ns.Links.request(db, text, now or NOW, enable) end
 
   before_each(function()
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Core/Links.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Core/Orders.lua", "Core/Links.lua")
     db = ns.Store.prepare(nil, NOW)
     db.mine["Moi Un"] = { scans = {}, groups = { guild = GUILD, communities = {} } }
     ns.Store.saveCharacter(db, "Moi Un", ns.Profile.new("DRUID"), NOW)

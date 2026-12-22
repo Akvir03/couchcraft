@@ -23,7 +23,7 @@ describe("Partage des fiches", function()
   end
 
   before_each(function()
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Core/Orders.lua")
     Store = ns.Store
     db = Store.prepare(nil, NOW)
   end)

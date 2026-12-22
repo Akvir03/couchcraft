@@ -173,6 +173,7 @@ function Sync.start()
   function env.post(target, key, build) outbox:add({ target = target, key = key, build = build }) end
   env.kinds = { character = ns.CharacterKind.new(ns.db, env) }
   env.kinds.link = ns.Links.newKind(ns.db, env, env.kinds.character)
+  env.kinds.order = ns.Orders.newKind(ns.db, env, env.kinds.character)
   engine = ns.SyncEngine.new(env)
   engine:start()
 

@@ -33,6 +33,7 @@ Core/Outbox.lua
 Core/Pieces.lua
 Core/CharacterKind.lua
 Core/Links.lua
+Core/Orders.lua
 Core/SyncEngine.lua
 
 #@do-not-package@

@@ -9,7 +9,7 @@ describe("Roster", function()
 
   before_each(function()
     game = newGame()
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Game/Roster.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Core/Orders.lua", "Game/Roster.lua")
     ns.db, ns.me = ns.Store.prepare(nil, game.now), ME
     ns.db.mine[ME] = { scans = {} }
     ns.Store.saveCharacter(ns.db, ME, ns.Profile.new("MAGE"), game.now)

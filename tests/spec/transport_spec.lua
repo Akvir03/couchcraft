@@ -29,7 +29,7 @@ describe("Envoi réel", function()
     game.filter = function(text) return filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", text) and true or false end
 
     for _, path in ipairs({ "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Digest.lua",
-      "Core/Store.lua", "Core/Protocol.lua", "Core/Codec.lua", "Core/Pieces.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/Links.lua",
+      "Core/Store.lua", "Core/Orders.lua", "Core/Protocol.lua", "Core/Codec.lua", "Core/Pieces.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/Links.lua",
       "Core/SyncEngine.lua", "Game/Roster.lua", "Game/Sync.lua" }) do
       assert(loadfile(path))("CouchCraft", ns)
     end

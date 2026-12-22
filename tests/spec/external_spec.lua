@@ -20,7 +20,7 @@ describe("Données pour la synchronisation externe", function()
     game = newGame()
     game.recipes = { [ALCHEMY] = {} }
     game.items = { [501] = { name = "Herbe", loaded = true }, [502] = { name = "Fiole" }, [503] = { missing = true } }
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Game/ExternalBook.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Orders.lua", "Game/ExternalBook.lua")
     ns.db, ns.me = ns.Store.prepare(nil, game.now), "Ana Un"
     addRecipe(10, 134842, { { itemID = 501, quantity = 2 }, { itemID = 502, quantity = 1 } })
     addRecipe(20, 134821, { { itemID = 501, quantity = 1 } })

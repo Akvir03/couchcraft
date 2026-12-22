@@ -93,7 +93,7 @@ describe("Prix lus dans Auctionator", function()
       GetVendorPriceByItemID = function(_, itemID) return vendors[itemID] end,
       RegisterForDBUpdate = function(_, callback) onUpdate = callback end,
     } } } or nil
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Catalog.lua", "Game/AuctionPrices.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Orders.lua", "Core/Catalog.lua", "Game/AuctionPrices.lua")
     ns.db = ns.Store.prepare(nil, game.now)
     ns.db.recipes[10] = { reagents = { { itemID = HERB, quantity = 2 }, { itemID = VIAL, quantity = 1 } } }
     ns.db.recipes[20] = { reagents = { { itemID = HERB, quantity = 1 }, { itemID = LOTUS, quantity = 1 } } }

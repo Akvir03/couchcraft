@@ -5,7 +5,7 @@ describe("RecipeBook", function()
   local game, ns, changes
   before_each(function()
     game = newGame()
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Game/RecipeBook.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Core/Orders.lua", "Game/RecipeBook.lua")
     ns.db, changes = ns.Store.prepare(nil, game.now), 0
     ns.dataChanged = function() changes = changes + 1 end
     game.recipes[171] = {}

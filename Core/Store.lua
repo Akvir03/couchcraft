@@ -44,12 +44,16 @@ function Store.defaultWindow()
   return copy(DEFAULT_WINDOW)
 end
 
--- Tables de données. Les quatre dernières restent sur ce PC :
+-- Tables de données. Les cinq dernières restent sur ce PC :
 --   mine       mes personnages : dates de scan, dernier passage, groupes
 --   presence   [nom] = { seen = vu en ligne, since = fiche reçue la première fois }
 --   forgotten  [nom] = trace d'une fiche retirée, pour ne pas la reprendre aussitôt
 --   pricesAt   [faction] = dernière mise à jour des prix d'Auctionator
-local DATA_TABLES = { "characters", "recipes", "orders", "linkRequests", "mine", "presence", "forgotten", "pricesAt" }
+--   orderStates  [identifiant] = ce que ce PC sait d'une commande (voir Orders.lua)
+local DATA_TABLES = {
+  "characters", "recipes", "orders", "linkRequests",
+  "mine", "presence", "forgotten", "pricesAt", "orderStates",
+}
 
 local DAY = 86400
 local FORGET_AFTER = 30 * DAY
@@ -87,6 +91,7 @@ function Store.prepare(saved, now)
     if not ns.Links.check(request, now) then oldLinks[#oldLinks + 1] = uid end
   end
   for _, uid in ipairs(oldLinks) do db.linkRequests[uid] = nil end
+  ns.Orders.clean(db, now)
 
   local expired = {}
   for name, trace in pairs(db.forgotten) do

@@ -25,7 +25,7 @@ describe("Scanner", function()
       },
       [FIRST_AID] = { { id = 40, name = "Bandage", learned = true, itemID = 14530 } },
     }
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Game/RecipeBook.lua", "Game/Scanner.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Orders.lua", "Game/RecipeBook.lua", "Game/Scanner.lua")
     ns.db, ns.me = ns.Store.prepare(nil, game.now), ME
     changes = 0
     ns.dataChanged = function() changes = changes + 1 end
