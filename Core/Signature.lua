@@ -22,7 +22,7 @@ local function sortedCopy(list)
 end
 
 -- Les produits restent sous 2^53 : le calcul est exact avec les nombres de Lua.
-local function hash(text)
+function Signature.hash(text)
   local value = 5381
   for index = 1, #text do
     value = (value * MULTIPLIER + text:byte(index)) % MODULUS
@@ -47,5 +47,5 @@ local function describe(profile)
 end
 
 function Signature.compute(profile)
-  return hash(describe(profile))
+  return Signature.hash(describe(profile))
 end

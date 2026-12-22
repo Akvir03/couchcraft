@@ -70,7 +70,6 @@ end
 local function currentProfile()
   local now = GetServerTime()
   local profile = ns.Store.copyCharacter(ns.db, ns.me) or ns.Profile.new((UnitClassBase("player")))
-  profile.noExternal = ns.db.options.noExternal
   if ns.Profile.setLevels(profile, professionLevels(), absences, now) then
     plan("levels", ns.Profile.ABSENCE_DELAY + 1)
   end

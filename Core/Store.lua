@@ -44,8 +44,14 @@ function Store.defaultWindow()
   return copy(DEFAULT_WINDOW)
 end
 
--- Tables de données. mine reste sur ce PC : dates de scan et de passage de mes personnages.
-local DATA_TABLES = { "characters", "recipes", "orders", "linkRequests", "mine" }
+-- Tables de données. Les trois dernières restent sur ce PC :
+--   mine       mes personnages : dates de scan, dernier passage, groupes
+--   presence   [nom] = { seen = vu en ligne, since = fiche reçue la première fois }
+--   forgotten  [nom] = trace d'une fiche retirée, pour ne pas la reprendre aussitôt
+local DATA_TABLES = { "characters", "recipes", "orders", "linkRequests", "mine", "presence", "forgotten" }
+
+local DAY = 86400
+local FORGET_AFTER = 30 * DAY
 
 local function same(a, b)
   if type(a) ~= "table" or type(b) ~= "table" then return a == b end
@@ -74,6 +80,12 @@ function Store.prepare(saved, now)
     if not ns.Profile.check(profile, now) then broken[#broken + 1] = name end
   end
   for _, name in ipairs(broken) do db.characters[name] = nil end
+
+  local expired = {}
+  for name, trace in pairs(db.forgotten) do
+    if now - trace.removedAt > FORGET_AFTER then expired[#expired + 1] = name end
+  end
+  for _, name in ipairs(expired) do db.forgotten[name] = nil end
   return db
 end
 
@@ -85,8 +97,21 @@ function Store.copyCharacter(db, name)
   return db.characters[name] and copy(db.characters[name])
 end
 
+-- Reporte mes options sur la fiche d'un de mes personnages : retrait et groupes cochés.
+-- Une communauté est désignée par son numéro seul : son nom ne regarde pas les autres groupes.
+local function applyOptions(db, record, profile)
+  profile.noExternal = db.options.noExternal
+  if not record.groups then return end -- groupes pas encore lus
+  profile.guild = db.options.shareGuild and record.groups.guild or nil
+  profile.communities = {}
+  for clubId in pairs(record.groups.communities) do
+    if db.options.shareCommunities[clubId] then profile.communities[clubId] = true end
+  end
+end
+
 -- Enregistre la fiche seulement si elle a changé. Renvoie vrai dans ce cas.
 function Store.saveCharacter(db, name, profile, now)
+  if db.mine[name] then applyOptions(db, db.mine[name], profile) end
   local current = db.characters[name]
   local signature = ns.Signature.compute(profile)
   if current and current.signature == signature then return false end
@@ -97,21 +122,103 @@ function Store.saveCharacter(db, name, profile, now)
   return true
 end
 
--- Option de retrait : elle vaut pour tous mes personnages.
-function Store.setNoExternal(db, noExternal, now)
-  db.options.noExternal = noExternal
+-- À appeler après un changement d'option : elles valent pour tous mes personnages.
+function Store.refreshMine(db, now)
   for name in pairs(db.mine) do
     local profile = Store.copyCharacter(db, name)
-    if profile then
-      profile.noExternal = noExternal
-      Store.saveCharacter(db, name, profile, now)
-    end
+    if profile then Store.saveCharacter(db, name, profile, now) end
   end
+end
+
+function Store.setNoExternal(db, noExternal, now)
+  db.options.noExternal = noExternal
+  Store.refreshMine(db, now)
+end
+
+function Store.setShared(db, clubId, shared, now)
+  db.options.shareCommunities[clubId] = shared or nil
+  Store.refreshMine(db, now)
 end
 
 function Store.resetOptions(db, now)
   db.options = copy(DEFAULT_OPTIONS)
-  Store.setNoExternal(db, db.options.noExternal, now)
+  Store.refreshMine(db, now)
+end
+
+-- groups : { guild, communities = { [clubId] = true } }, les groupes réels du personnage
+function Store.setGroups(db, name, groups, now)
+  db.mine[name] = db.mine[name] or {}
+  db.mine[name].groups = groups
+  local profile = Store.copyCharacter(db, name)
+  return profile ~= nil and Store.saveCharacter(db, name, profile, now)
+end
+
+function Store.belongs(profile, clubId)
+  return profile.guild == clubId or profile.communities[clubId] == true
+end
+
+---------------------------------------------------------------------------
+-- Fiches des autres joueurs
+---------------------------------------------------------------------------
+local function presenceOf(db, name)
+  local presence = db.presence[name] or {}
+  db.presence[name] = presence
+  return presence
+end
+
+-- Une date plus ancienne ne recule jamais la dernière.
+function Store.markSeen(db, name, at)
+  local presence = presenceOf(db, name)
+  presence.seen = math.max(presence.seen or 0, at)
+end
+
+-- Reçoit une fiche. Renvoie vrai si elle est gardée. me : personnage connecté.
+function Store.receive(db, name, received, me, now)
+  local profile = ns.Profile.isName(name) and ns.Profile.clean(received, now)
+  if not profile then return false end
+  local current = db.characters[name]
+  if current and current.signature == profile.signature then return false end
+  if not ns.Merge.isNewer(profile, current) then return false end
+  if name == me and current then
+    -- Ce que le jeu me montre fait foi : ma fiche repasse devant.
+    current.updatedAt = profile.updatedAt + 1
+    return false
+  end
+  local trace = db.forgotten[name]
+  if trace and not ns.Merge.isNewer(profile, trace) then return false end
+  db.forgotten[name] = nil
+  db.characters[name] = profile
+  local presence = presenceOf(db, name)
+  presence.since = presence.since or now
+  return true
+end
+
+-- Retire les personnages non vus depuis longtemps et ceux qui ont quitté leur groupe.
+-- hasLeft(name, profile) : vrai seulement si on en est sûr. Renvoie le nombre de fiches retirées.
+function Store.clean(db, now, hasLeft)
+  local old, left = {}, {}
+  for name, profile in pairs(db.characters) do
+    if not db.mine[name] then
+      local presence = db.presence[name] or {}
+      local lastNews = math.max(presence.seen or 0, presence.since or 0, profile.updatedAt)
+      if db.options.removeLeft and hasLeft(name, profile) then
+        left[#left + 1] = name
+      elseif now - lastNews > db.options.cleanupDays * DAY then
+        old[#old + 1] = name
+      end
+    end
+  end
+  for _, name in ipairs(old) do
+    local profile = db.characters[name]
+    db.forgotten[name] = {
+      signature = profile.signature, updatedAt = profile.updatedAt, removedAt = now,
+      guild = profile.guild, communities = profile.communities,
+    }
+    db.characters[name], db.presence[name] = nil, nil
+  end
+  -- Pas de trace pour un départ : la liste des membres suffit à refuser sa fiche.
+  for _, name in ipairs(left) do db.characters[name], db.presence[name] = nil, nil end
+  return #old + #left
 end
 
 ---------------------------------------------------------------------------

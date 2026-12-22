@@ -10,6 +10,7 @@ Profile.ABSENCE_DELAY = 10
 
 local MAX_CLOCK_GAP = 300 -- avance tolérée sur l'heure du serveur, en secondes
 local MAX_PROFESSIONS, MAX_RECIPES = 20, 3000
+local MAX_COMMUNITIES, MAX_NAME = 100, 80
 
 function Profile.new(class)
   return { class = class, communities = {}, noExternal = false, professions = {} }
@@ -79,9 +80,25 @@ function Profile.list(profile)
   return list
 end
 
+-- Un nom reçu est affiché tel quel : « | » permettrait d'y glisser des codes de mise en forme.
+function Profile.isName(text)
+  return type(text) == "string" and text ~= "" and #text <= MAX_NAME and not text:find("[|%c]")
+end
+
+local function hasGroups(profile)
+  if profile.guild ~= nil and type(profile.guild) ~= "number" then return false end
+  local count = 0
+  for clubId in pairs(profile.communities) do
+    count = count + 1
+    if count > MAX_COMMUNITIES or type(clubId) ~= "number" then return false end
+  end
+  return true
+end
+
 local function isProfession(skillLine, profession)
   if type(skillLine) ~= "number" or type(profession) ~= "table" then return false end
   if type(profession.level) ~= "number" or type(profession.maxLevel) ~= "number" then return false end
+  if profession.name ~= nil and not Profile.isName(profession.name) then return false end
   if profession.recipes == nil then return true end
   if type(profession.recipes) ~= "table" or #profession.recipes > MAX_RECIPES then return false end
   for _, recipeID in pairs(profession.recipes) do
@@ -92,16 +109,33 @@ end
 
 -- Vrai si la fiche a le bon format et une date plausible.
 function Profile.check(profile, now)
-  if type(profile) ~= "table" or type(profile.class) ~= "string" or type(profile.signature) ~= "string"
+  if type(profile) ~= "table" or type(profile.class) ~= "string" or not profile.class:find("^%u+$") or type(profile.signature) ~= "string"
     or type(profile.updatedAt) ~= "number" or type(profile.communities) ~= "table"
     or type(profile.professions) ~= "table" then
     return false
   end
-  if profile.updatedAt > now + MAX_CLOCK_GAP then return false end
+  if profile.updatedAt > now + MAX_CLOCK_GAP or not hasGroups(profile) then return false end
   local count = 0
   for skillLine, profession in pairs(profile.professions) do
     count = count + 1
     if count > MAX_PROFESSIONS or not isProfession(skillLine, profession) then return false end
   end
   return true
+end
+
+-- Copie d'une fiche reçue, réduite aux champs connus. Renvoie nil si elle est invalide.
+function Profile.clean(received, now)
+  if not Profile.check(received, now) then return nil end
+  local profile = Profile.new(received.class)
+  profile.guild, profile.noExternal = received.guild, received.noExternal == true
+  profile.accountUid = type(received.accountUid) == "string" and received.accountUid or nil
+  profile.signature, profile.updatedAt = received.signature, received.updatedAt
+  for clubId in pairs(received.communities) do profile.communities[clubId] = true end
+  for skillLine, profession in pairs(received.professions) do
+    local clean = { name = profession.name, level = profession.level, maxLevel = profession.maxLevel }
+    profile.professions[skillLine] = clean
+    if profession.recipes then Profile.setRecipes(profile, skillLine, profession.recipes) end
+  end
+  if ns.Signature.compute(profile) ~= profile.signature then return nil end
+  return profile
 end
