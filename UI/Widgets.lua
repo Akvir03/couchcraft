@@ -1,6 +1,6 @@
 -- Petits éléments d'interface partagés par les onglets, bâtis sur les modèles du jeu.
 local _, ns = ...
-local L = ns.L
+local L, Theme = ns.L, ns.Theme
 
 local Widgets = {}
 ns.Widgets = Widgets
@@ -10,43 +10,80 @@ function ns.notAvailable()
   ns.print(L.NOT_AVAILABLE)
 end
 
-local SCROLL_BAR_TEMPLATE = "WowTrimScrollBar"
-local GOLD = { 1, 0.82, 0 }
+local GOLD = Theme.GOLD
+local HEADER_HEIGHT = 20
 
 ---------------------------------------------------------------------------
 -- Textes et fonds
 ---------------------------------------------------------------------------
--- Styles : "gold" (intitulé), "white" (texte), "grey" (secondaire).
+-- Styles : "gold" (intitulé), "white" (texte), "grey" (secondaire), "title" et "name" (empattements).
 local FONTS = {
   gold = "GameFontNormal", goldSmall = "GameFontNormalSmall",
   white = "GameFontHighlight", whiteSmall = "GameFontHighlightSmall",
-  greySmall = "GameFontHighlightSmall", title = "GameFontNormalLarge",
+  greySmall = "GameFontHighlightSmall",
 }
 
 function Widgets.text(parent, style, justify)
   local text = parent:CreateFontString(nil, "ARTWORK", FONTS[style])
+  if Theme.fonts[style] then text:SetFontObject(Theme.fonts[style]) end
   text:SetJustifyH(justify or "LEFT")
   text:SetWordWrap(false)
   if style == "greySmall" then text:SetTextColor(0.72, 0.72, 0.72) end
   return text
 end
 
-function Widgets.inset(parent)
-  return CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+function Widgets.panel(parent)
+  local panel = CreateFrame("Frame", nil, parent)
+  Theme.box(panel, "panel")
+  return panel
 end
 
-local function goldLayer(parent, layer, alpha)
-  local texture = parent:CreateTexture(nil, layer)
-  texture:SetAllPoints()
-  texture:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], alpha)
-  return texture
+local function addHover(row)
+  local hover = row:CreateTexture(nil, "HIGHLIGHT")
+  hover:SetAllPoints()
+  hover:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.06)
 end
 
--- Donne à une ligne son reflet au survol et son fond doré de sélection.
+-- Ligne de liste : reflet au survol et cadre doré quand elle est choisie.
 function Widgets.rowBackground(row)
-  goldLayer(row, "HIGHLIGHT", 0.07)
-  row.selected = goldLayer(row, "BACKGROUND", 0.16)
-  row.selected:Hide()
+  addHover(row)
+  row.selected = Theme.box(row, "row")
+  row.selected:SetShown(false)
+end
+
+-- Ligne dépliable : le titre devient doré, le détail reste sur fond noir.
+function Widgets.expandableBackground(row, titleHeight)
+  addHover(row)
+  local detail, title = Theme.box(row, "detail"), Theme.box(row, "row")
+  title.fill:ClearAllPoints()
+  title.fill:SetPoint("TOPLEFT")
+  title.fill:SetPoint("TOPRIGHT")
+  title.fill:SetHeight(titleHeight)
+  detail.fill:ClearAllPoints()
+  detail.fill:SetPoint("TOPLEFT", 0, 1 - titleHeight)
+  detail.fill:SetPoint("BOTTOMRIGHT")
+  row.selected = {
+    SetShown = function(_, shown)
+      detail:SetShown(shown)
+      title:SetShown(shown)
+    end,
+  }
+  row.selected:SetShown(false)
+end
+
+-- Ligne en forme de bouton : liste des métiers, rubriques des options, titres de groupe.
+function Widgets.itemBackground(row)
+  addHover(row)
+  row.background = Theme.box(row, "item")
+end
+
+function Widgets.setItemSelected(row, selected)
+  row.background:SetStyle(selected and "itemSelected" or "item")
+  if selected then
+    row.name:SetTextColor(1, 1, 1)
+  else
+    row.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  end
 end
 
 function Widgets.classColored(member)
@@ -71,18 +108,32 @@ end
 -- Boutons et contrôles
 ---------------------------------------------------------------------------
 function Widgets.button(parent, text, width, onClick)
-  local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  button:SetSize(width, 22)
+  local button = CreateFrame("Button", nil, parent, "SharedButtonSmallTemplate")
+  button:SetNormalFontObject("GameFontNormalSmall")
+  button:SetHighlightFontObject("GameFontHighlightSmall")
+  button:SetDisabledFontObject("GameFontDisableSmall")
+  button:SetSize(width, 23)
   button:SetText(text)
-  button:SetScript("OnClick", onClick)
+  button:SetScript("OnClick", function(self)
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+    onClick(self)
+  end)
   return button
 end
 
 function Widgets.checkbox(parent, label, onClick)
-  local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-  check:SetSize(26, 26)
+  local check = CreateFrame("CheckButton", nil, parent)
+  check:SetSize(16, 16)
+  Theme.box(check, "check")
+  check:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
+  local mark = check:GetCheckedTexture()
+  mark:ClearAllPoints()
+  mark:SetPoint("CENTER", 1, 1)
+  mark:SetSize(24, 24)
+  check.Text = Widgets.text(check, "goldSmall")
+  check.Text:SetPoint("LEFT", check, "RIGHT", 6, 0)
   check.Text:SetText(label)
-  check:SetHitRectInsets(0, -check.Text:GetStringWidth(), 0, 0) -- le texte est cliquable aussi
+  check:SetHitRectInsets(0, -check.Text:GetStringWidth() - 6, 0, 0) -- le texte est cliquable aussi
   check:SetScript("OnClick", function(self)
     PlaySound(self:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
       or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -93,6 +144,7 @@ end
 
 function Widgets.setCheckboxEnabled(check, enabled)
   check:SetEnabled(enabled)
+  check:SetAlpha(enabled and 1 or 0.6)
   if enabled then
     check.Text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   else
@@ -100,9 +152,21 @@ function Widgets.setCheckboxEnabled(check, enabled)
   end
 end
 
+-- Champ de saisie noir à fine bordure, à la place du dessin d'origine.
+function Widgets.dressEditBox(box)
+  for _, key in ipairs({ "Left", "Middle", "Right" }) do
+    if box[key] then box[key]:SetAlpha(0) end
+  end
+  local background = Theme.box(box, "field")
+  background.fill:ClearAllPoints()
+  background.fill:SetPoint("TOPLEFT", -5, 1)
+  background.fill:SetPoint("BOTTOMRIGHT", 2, -1)
+end
+
 function Widgets.searchBox(parent, onChanged)
   local box = CreateFrame("EditBox", nil, parent, "SearchBoxTemplate")
   box:SetHeight(20)
+  Widgets.dressEditBox(box)
   box.Instructions:SetText(L.SEARCH)
   box:HookScript("OnTextChanged", function(self) onChanged(strtrim(self:GetText())) end)
   return box
@@ -111,7 +175,20 @@ end
 -- options : prefix (facultatif), values() -> { { value =, text = } }, get(), set(value)
 function Widgets.dropdown(parent, width, options)
   local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-  dropdown:SetWidth(width)
+  dropdown:SetSize(width, 22)
+
+  -- Fond noir et flèche rouge à la place du dessin d'origine
+  dropdown.Background:SetAlpha(0)
+  dropdown.Arrow:SetAlpha(0)
+  Theme.box(dropdown, "field")
+  local arrow = dropdown:CreateTexture(nil, "OVERLAY")
+  arrow:SetSize(22, 22)
+  arrow:SetPoint("RIGHT")
+  arrow:SetAtlas(Theme.arrowAtlas("down"))
+  dropdown.Text:SetFontObject("GameFontHighlightSmall")
+  dropdown.Text:ClearAllPoints()
+  dropdown.Text:SetPoint("LEFT", 9, 0)
+  dropdown.Text:SetPoint("RIGHT", arrow, "LEFT", -3, 0)
 
   dropdown:SetSelectionText(function()
     for _, entry in ipairs(options.values()) do
@@ -153,18 +230,14 @@ end
 -- Flèche qui déplie ou replie une ligne.
 function Widgets.expandArrow(parent, onClick)
   local arrow = CreateFrame("Button", nil, parent)
-  arrow:SetSize(20, 18)
+  arrow:SetSize(24, 24)
   arrow:SetScript("OnClick", onClick)
 
   function arrow:SetExpanded(expanded)
-    local base = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. (expanded and "Up" or "Down") .. "Button-"
-    self:SetNormalTexture(base .. "Up")
-    self:SetPushedTexture(base .. "Down")
-    self:SetHighlightTexture(base .. "Highlight", "ADD")
-    -- Même cadrage que les flèches de Blizzard : l'image a une large marge vide.
-    for _, texture in ipairs({ self:GetNormalTexture(), self:GetPushedTexture(), self:GetHighlightTexture() }) do
-      texture:SetTexCoord(0.20, 0.80, 0.25, 0.75)
-    end
+    local direction = expanded and "up" or "down"
+    self:SetNormalAtlas(Theme.arrowAtlas(direction))
+    self:SetPushedAtlas(Theme.arrowAtlas(direction, "-Pressed"))
+    self:SetHighlightAtlas(Theme.arrowAtlas(direction, "-Highlight"), "ADD")
   end
   return arrow
 end
@@ -252,20 +325,40 @@ function Widgets.reagentRow(parent, size, maximum)
 end
 
 ---------------------------------------------------------------------------
--- Listes et en-têtes
+-- Listes avec en-têtes de colonnes
 ---------------------------------------------------------------------------
--- options : height (nombre ou fonction(data)), create(row), update(row, data), hideBar
+local function createHeader(parent, column)
+  local header = CreateFrame("Button", nil, parent)
+  header:SetHeight(HEADER_HEIGHT - 2)
+  Theme.box(header, "header")
+  local text = Widgets.text(header, "goldSmall", column.justify)
+  text:SetPoint("LEFT", 6, 0)
+  text:SetPoint("RIGHT", -6, 0)
+  text:SetText(column.text)
+  if column.onClick then
+    addHover(header)
+    header:SetScript("OnClick", function()
+      PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+      column.onClick()
+    end)
+  end
+  return header
+end
+
+-- options : height (nombre ou fonction(data)), create(row), update(row, data),
+--   spacing (écart entre les lignes), columns (en-têtes de gauche à droite : text, width,
+--   justify, onClick ; la première colonne prend la place restante),
+--   columnsLeft et columnsRight (marges laissées libres de chaque côté des en-têtes)
 function Widgets.list(parent, options)
-  local inset = Widgets.inset(parent)
-  local scrollBox = CreateFrame("Frame", nil, inset, "WowScrollBoxList")
-  scrollBox:SetPoint("TOPLEFT", 4, -4)
-  scrollBox:SetPoint("BOTTOMRIGHT", options.hideBar and -4 or -27, 4)
+  local panel = Widgets.panel(parent)
+  local top = options.columns and -(HEADER_HEIGHT + 5) or -4
+  local scrollBox = CreateFrame("Frame", nil, panel, "WowScrollBoxList")
+  local scrollBar = CreateFrame("EventFrame", nil, panel, "WowTrimScrollBar")
+  scrollBar:SetPoint("TOPRIGHT", 1, top + 2)
+  scrollBar:SetPoint("BOTTOMRIGHT", 1, 1)
+  Theme.scrollBar(scrollBar)
 
-  local scrollBar = CreateFrame("EventFrame", nil, inset, SCROLL_BAR_TEMPLATE)
-  scrollBar:SetPoint("TOPRIGHT", -1, -3)
-  scrollBar:SetPoint("BOTTOMRIGHT", -1, 3)
-
-  local view = CreateScrollBoxListLinearView()
+  local view = CreateScrollBoxListLinearView(0, 0, 0, 0, options.spacing or 0)
   if type(options.height) == "function" then
     view:SetElementExtentCalculator(function(_, data) return options.height(data) end)
   else
@@ -280,22 +373,30 @@ function Widgets.list(parent, options)
     options.update(row, data)
   end)
   ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
-  if options.hideBar then scrollBar:SetHideIfUnscrollable(true) end
+  -- Sans rien à faire défiler, la barre disparaît et les lignes prennent toute la largeur.
+  local topLeft = CreateAnchor("TOPLEFT", panel, "TOPLEFT", 4, top)
+  ScrollUtil.AddManagedScrollBarVisibilityBehavior(scrollBox, scrollBar,
+    { topLeft, CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -24, 4) },
+    { topLeft, CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, 4) })
 
-  function inset:SetRows(rows)
+  -- En-têtes calés sur la zone de défilement, donc toujours alignés avec les lignes
+  if options.columns then
+    local right = -(options.columnsRight or 0)
+    for index = #options.columns, 1, -1 do
+      local column = options.columns[index]
+      local header = createHeader(panel, column)
+      header:SetPoint("BOTTOMRIGHT", scrollBox, "TOPRIGHT", right, 3)
+      if index == 1 then
+        header:SetPoint("BOTTOMLEFT", scrollBox, "TOPLEFT", options.columnsLeft or 0, 3)
+      else
+        header:SetWidth(column.width - 2)
+        right = right - column.width
+      end
+    end
+  end
+
+  function panel:SetRows(rows)
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
   end
-  return inset
-end
-
-function Widgets.columnHeader(parent, text, onClick)
-  local header = CreateFrame("Button", nil, parent, "ColumnDisplayButtonShortTemplate")
-  header:SetText(text)
-  header:GetFontString():SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-  if onClick then
-    header:SetScript("OnClick", onClick)
-  else
-    header:EnableMouse(false)
-  end
-  return header
+  return panel
 end

@@ -25,8 +25,8 @@ end
 
 -- Une même ligne sert de titre (personnage) ou de détail (métier).
 local function createRow(row)
-  Widgets.rowBackground(row)
-  row.title = Widgets.text(row, "white")
+  Widgets.itemBackground(row)
+  row.title = Widgets.text(row, "name")
   row.title:SetPoint("LEFT", 8, 0)
   row.seen = Widgets.text(row, "whiteSmall", "RIGHT")
   row.seen:SetPoint("RIGHT", -10, 0)
@@ -34,20 +34,21 @@ local function createRow(row)
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(22, 22)
   row.icon:SetPoint("LEFT", 24, 0)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
   row.scan = Widgets.text(row, "whiteSmall")
-  row.scan:SetPoint("LEFT", row, "RIGHT", -SCAN_WIDTH, 0)
+  row.scan:SetPoint("LEFT", row, "RIGHT", -SCAN_WIDTH + 6, 0)
   row.recipes = Widgets.text(row, "whiteSmall", "CENTER")
   row.recipes:SetPoint("LEFT", row, "RIGHT", -(SCAN_WIDTH + RECIPES_WIDTH), 0)
-  row.recipes:SetWidth(RECIPES_WIDTH - 10)
+  row.recipes:SetWidth(RECIPES_WIDTH - 2)
   row.bar = CreateFrame("Frame", nil, row, "ColoredProgressBarTemplate")
   row.bar:SetSize(LEVEL_WIDTH - 20, 29)
-  row.bar:SetPoint("LEFT", row, "RIGHT", -(SCAN_WIDTH + RECIPES_WIDTH + LEVEL_WIDTH), 0)
+  row.bar:SetPoint("LEFT", row, "RIGHT", -(SCAN_WIDTH + RECIPES_WIDTH + LEVEL_WIDTH) + 5, 0)
   row.bar:SetFillTextureByColorType(ColoredProgressBarMixin.ColorType.Blue)
-  row.hint = Widgets.text(row, "gold")
+  row.hint = Widgets.text(row, "goldSmall")
   row.hint:SetPoint("LEFT", row.bar, "LEFT", 6, 0)
 
-  row.name = Widgets.text(row, "white")
+  row.name = Widgets.text(row, "whiteSmall")
   row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
   row.name:SetPoint("RIGHT", row.bar, "LEFT", -8, 0)
 
@@ -60,6 +61,7 @@ end
 local function updateRow(row, data)
   local profession = data.profession
   local scanned = profession and profession.scannedAt ~= nil
+  row.background:SetShown(not profession)
   row.title:SetShown(not profession)
   row.seen:SetShown(not profession)
   row.icon:SetShown(profession ~= nil)
@@ -104,7 +106,7 @@ function Tab.create(parent)
       ns.Window.refresh()
     end,
   })
-  selector:SetPoint("TOPLEFT", 74, -32)
+  selector:SetPoint("LEFT", parent, "TOPLEFT", 49, -40)
 
   local gathering = Widgets.checkbox(parent, L.HIDE_GATHERING, function(checked)
     hideGathering = checked
@@ -112,22 +114,17 @@ function Tab.create(parent)
   end)
   gathering:SetPoint("LEFT", selector, "RIGHT", 16, 0)
 
-  widgets.list = Widgets.list(parent, { height = ROW_HEIGHT, create = createRow, update = updateRow })
-  widgets.list:SetPoint("TOPLEFT", 8, -84)
-  widgets.list:SetPoint("BOTTOMRIGHT", -8, 28)
-
-  local scan = Widgets.columnHeader(parent, L.COLUMN_SCAN)
-  scan:SetPoint("BOTTOMRIGHT", widgets.list, "TOPRIGHT", -27, 0)
-  scan:SetWidth(SCAN_WIDTH + 4)
-  local recipes = Widgets.columnHeader(parent, L.COLUMN_RECIPES)
-  recipes:SetPoint("RIGHT", scan, "LEFT")
-  recipes:SetWidth(RECIPES_WIDTH)
-  local level = Widgets.columnHeader(parent, L.COLUMN_LEVEL)
-  level:SetPoint("RIGHT", recipes, "LEFT")
-  level:SetWidth(LEVEL_WIDTH)
-  local name = Widgets.columnHeader(parent, L.COLUMN_PROFESSION)
-  name:SetPoint("BOTTOMLEFT", widgets.list, "TOPLEFT", 4, 0)
-  name:SetPoint("RIGHT", level, "LEFT")
+  widgets.list = Widgets.list(parent, {
+    height = ROW_HEIGHT, create = createRow, update = updateRow,
+    columns = {
+      { text = L.COLUMN_PROFESSION },
+      { text = L.COLUMN_LEVEL, width = LEVEL_WIDTH },
+      { text = L.COLUMN_RECIPES, width = RECIPES_WIDTH, justify = "CENTER" },
+      { text = L.COLUMN_SCAN, width = SCAN_WIDTH },
+    },
+  })
+  widgets.list:SetPoint("TOPLEFT", 12, -58)
+  widgets.list:SetPoint("BOTTOMRIGHT", -12, 30)
 end
 
 function Tab.refresh()

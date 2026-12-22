@@ -5,11 +5,11 @@ local L, Widgets, Text, Items = ns.L, ns.Widgets, ns.Text, ns.Items
 local Tab = { key = "catalog" }
 ns.CatalogTab = Tab
 
-local ROW_HEIGHT, CRAFTER_HEIGHT, DETAIL_TOP, DETAIL_BOTTOM = 44, 26, 24, 8
-local REAGENT_SIZE, MAX_REAGENTS = 24, 8
-local ARROW_WIDTH, COST_WIDTH = 32, 120
+local ROW_HEIGHT, CRAFTER_HEIGHT, DETAIL_TOP, DETAIL_BOTTOM = 43, 25, 20, 7
+local REAGENT_SIZE, MAX_REAGENTS = 22, 8
+local ARROW_WIDTH, COST_WIDTH = 32, 104
 local REAGENTS_WIDTH = MAX_REAGENTS * (REAGENT_SIZE + 3) + 8
-local SIDE_WIDTH = 165
+local SIDE_WIDTH = 153
 
 local filters = { text = "", group = false, onlineOnly = false, sortBy = "name", descending = false }
 local selectedSkill  -- métier affiché
@@ -24,13 +24,14 @@ end
 -- Colonne des métiers
 ---------------------------------------------------------------------------
 local function createProfessionRow(row)
-  Widgets.rowBackground(row)
+  Widgets.itemBackground(row)
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(20, 20)
   row.icon:SetPoint("LEFT", 5, 0)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   row.count = Widgets.text(row, "whiteSmall", "RIGHT")
   row.count:SetPoint("RIGHT", -6, 0)
-  row.name = Widgets.text(row, "gold")
+  row.name = Widgets.text(row, "goldSmall")
   row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
   row.name:SetPoint("RIGHT", row.count, "LEFT", -4, 0)
   row:SetScript("OnClick", function(self)
@@ -45,7 +46,7 @@ local function updateProfessionRow(row, data)
   row.icon:SetTexture(Items.professionIcon(data.skillLine))
   row.name:SetText(data.name)
   row.count:SetText(data.count)
-  row.selected:SetShown(data.skillLine == selectedSkill)
+  Widgets.setItemSelected(row, data.skillLine == selectedSkill)
 end
 
 ---------------------------------------------------------------------------
@@ -67,8 +68,8 @@ local function createCrafterLine(row, index)
   local line = CreateFrame("Frame", nil, row)
   line:SetHeight(CRAFTER_HEIGHT)
   local top = -(ROW_HEIGHT + DETAIL_TOP + (index - 1) * CRAFTER_HEIGHT)
-  line:SetPoint("TOPLEFT", 48, top)
-  line:SetPoint("TOPRIGHT", -8, top)
+  line:SetPoint("TOPLEFT", 46, top)
+  line:SetPoint("TOPRIGHT", -6, top)
   line.name = Widgets.text(line, "white")
   line.name:SetPoint("LEFT")
   line.name:SetWidth(170)
@@ -83,28 +84,28 @@ local function createCrafterLine(row, index)
 end
 
 local function createRecipeRow(row)
-  Widgets.rowBackground(row)
-  row.icon = Widgets.itemIcon(row, 34)
-  row.icon:SetPoint("TOPLEFT", 6, -5)
+  Widgets.expandableBackground(row, ROW_HEIGHT)
+  row.icon = Widgets.itemIcon(row, 31)
+  row.icon:SetPoint("TOPLEFT", 6, -6)
 
   row.arrow = Widgets.expandArrow(row, function() toggleRow(row) end)
-  row.arrow:SetPoint("TOPRIGHT", -7, -13)
+  row.arrow:SetPoint("TOPRIGHT", -5, -10)
 
   row.cost = Widgets.text(row, "white", "RIGHT")
-  row.cost:SetPoint("TOPRIGHT", -ARROW_WIDTH - 4, -15)
+  row.cost:SetPoint("TOPRIGHT", -ARROW_WIDTH - 5, -15)
 
   row.reagents = Widgets.reagentRow(row, REAGENT_SIZE, MAX_REAGENTS)
-  row.reagents:SetPoint("TOPLEFT", row, "TOPRIGHT", -(ARROW_WIDTH + COST_WIDTH + REAGENTS_WIDTH), -10)
+  row.reagents:SetPoint("TOPLEFT", row, "TOPRIGHT", -(ARROW_WIDTH + COST_WIDTH + REAGENTS_WIDTH - 5), -11)
 
-  row.name = Widgets.text(row, "white")
-  row.name:SetPoint("TOPLEFT", 48, -7)
-  row.name:SetPoint("TOPRIGHT", -(ARROW_WIDTH + COST_WIDTH + REAGENTS_WIDTH + 8), -7)
+  row.name = Widgets.text(row, "name")
+  row.name:SetPoint("TOPLEFT", 46, -8)
+  row.name:SetPoint("TOPRIGHT", -(ARROW_WIDTH + COST_WIDTH + REAGENTS_WIDTH + 8), -8)
   row.subtitle = Widgets.text(row, "greySmall")
-  row.subtitle:SetPoint("TOPLEFT", 48, -24)
+  row.subtitle:SetPoint("TOPLEFT", 46, -24)
   row.subtitle:SetPoint("TOPRIGHT", -(ARROW_WIDTH + COST_WIDTH + REAGENTS_WIDTH + 8), -24)
 
   row.detailTitle = Widgets.text(row, "goldSmall")
-  row.detailTitle:SetPoint("TOPLEFT", 48, -(ROW_HEIGHT + 6))
+  row.detailTitle:SetPoint("TOPLEFT", 46, -(ROW_HEIGHT + 6))
   row.detailTitle:SetText(L.CAN_CRAFT)
   row.lines = {}
   row:SetScript("OnClick", toggleRow)
@@ -171,7 +172,7 @@ function Tab.create(parent)
     filters.onlineOnly = checked
     ns.Window.refresh()
   end)
-  onlineOnly:SetPoint("TOPRIGHT", -(onlineOnly.Text:GetStringWidth() + 14), -31)
+  onlineOnly:SetPoint("TOPRIGHT", -(onlineOnly.Text:GetStringWidth() + 18), -32)
 
   widgets.sort = Widgets.dropdown(parent, 130, {
     prefix = L.SORT_PREFIX,
@@ -197,36 +198,31 @@ function Tab.create(parent)
     filters.text = text
     ns.Window.refresh()
   end)
-  widgets.search:SetPoint("LEFT", parent, "TOPLEFT", 74, -44)
+  widgets.search:SetPoint("LEFT", parent, "TOPLEFT", 54, -40)
   widgets.search:SetPoint("RIGHT", group, "LEFT", -14, 0)
 
   widgets.professions = Widgets.list(parent, {
-    height = 28, hideBar = true, create = createProfessionRow, update = updateProfessionRow,
+    height = 26, spacing = 2, create = createProfessionRow, update = updateProfessionRow,
   })
-  widgets.professions:SetPoint("TOPLEFT", 8, -64)
-  widgets.professions:SetPoint("BOTTOMLEFT", 8, 28)
+  widgets.professions:SetPoint("TOPLEFT", 12, -58)
+  widgets.professions:SetPoint("BOTTOMLEFT", 12, 30)
   widgets.professions:SetWidth(SIDE_WIDTH)
 
   widgets.recipes = Widgets.list(parent, {
     height = rowHeight, create = createRecipeRow, update = updateRecipeRow,
+    columnsLeft = 40, columnsRight = ARROW_WIDTH,
+    columns = {
+      { text = L.COLUMN_ITEM, onClick = function() sortBy("name") end },
+      { text = L.COLUMN_REAGENTS, width = REAGENTS_WIDTH },
+      { text = L.COLUMN_COST, width = COST_WIDTH, justify = "RIGHT", onClick = function() sortBy("cost") end },
+    },
   })
-  widgets.recipes:SetPoint("TOPLEFT", widgets.professions, "TOPRIGHT", 4, -20)
-  widgets.recipes:SetPoint("BOTTOMRIGHT", -8, 28)
+  widgets.recipes:SetPoint("TOPLEFT", widgets.professions, "TOPRIGHT", 8, 0)
+  widgets.recipes:SetPoint("BOTTOMRIGHT", -12, 30)
 
   widgets.empty = Widgets.text(widgets.recipes, "white", "CENTER")
   widgets.empty:SetPoint("CENTER")
   widgets.empty:SetText(L.CATALOG_EMPTY)
-
-  -- En-têtes alignés sur les colonnes des lignes ; 31 = place de la barre de défilement
-  local cost = Widgets.columnHeader(parent, L.COLUMN_COST, function() sortBy("cost") end)
-  cost:SetPoint("BOTTOMRIGHT", widgets.recipes, "TOPRIGHT", -31, 0)
-  cost:SetWidth(ARROW_WIDTH + COST_WIDTH)
-  local reagents = Widgets.columnHeader(parent, L.COLUMN_REAGENTS)
-  reagents:SetPoint("RIGHT", cost, "LEFT")
-  reagents:SetWidth(REAGENTS_WIDTH)
-  local item = Widgets.columnHeader(parent, L.COLUMN_ITEM, function() sortBy("name") end)
-  item:SetPoint("BOTTOMLEFT", widgets.recipes, "TOPLEFT", 4, 0)
-  item:SetPoint("RIGHT", reagents, "LEFT")
 end
 
 function Tab.refresh()

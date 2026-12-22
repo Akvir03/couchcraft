@@ -1,6 +1,6 @@
 -- Fenêtre principale : cadre, onglets, pied de page, position et taille.
 local _, ns = ...
-local L = ns.L
+local L, Theme = ns.L, ns.Theme
 
 local Window = {}
 ns.Window = Window
@@ -61,11 +61,18 @@ end
 ---------------------------------------------------------------------------
 -- Onglets
 ---------------------------------------------------------------------------
-local function updateTabTitles()
+local function updateTabs()
   for index, tab in ipairs(tabs) do
     local button = frame.Tabs[index]
-    button:SetText(tab.title())
-    PanelTemplates_TabResize(button, 0)
+    local selected = tab == current
+    button.label:SetText(tab.title())
+    button:SetSize(button.label:GetStringWidth() + 30, selected and 29 or 25)
+    button.background:SetStyle(selected and "tabSelected" or "tab")
+    if selected then
+      button.label:SetTextColor(0.90, 0.87, 0.82)
+    else
+      button.label:SetTextColor(0.78, 0.63, 0.16)
+    end
   end
 end
 
@@ -76,12 +83,12 @@ end
 
 function Window.refresh()
   if not frame or not frame:IsShown() then return end
-  updateTabTitles()
+  updateTabs()
   current.refresh()
 end
 
 function Window.showTab(key)
-  for index, tab in ipairs(tabs) do
+  for _, tab in ipairs(tabs) do
     local selected = tab.key == key
     if selected then
       current = tab
@@ -90,7 +97,6 @@ function Window.showTab(key)
         tab.content:SetAllPoints()
         tab.create(tab.content)
       end
-      PanelTemplates_SetTab(frame, index)
     end
     if tab.content then tab.content:SetShown(selected) end
   end
@@ -101,37 +107,68 @@ end
 ---------------------------------------------------------------------------
 -- Création
 ---------------------------------------------------------------------------
+-- Un onglet est un cadre arrondi dont le haut, coupé, se glisse sous la fenêtre.
 local function createTabs()
+  frame.Tabs = {}
   for index, tab in ipairs(tabs) do
-    local button = CreateFrame("Button", nil, frame, "PanelTabButtonTemplate") -- s'ajoute à frame.Tabs
-    button:SetID(index)
-    button:SetText(tab.title())
+    local button = CreateFrame("Button", nil, frame)
+    button:SetClipsChildren(true)
+    if index == 1 then
+      button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 17, 2)
+    else
+      button:SetPoint("TOPLEFT", frame.Tabs[index - 1], "TOPRIGHT", 2, 0)
+    end
+    local shape = CreateFrame("Frame", nil, button, "BackdropTemplate")
+    shape:SetPoint("TOPLEFT", 0, 12)
+    shape:SetPoint("BOTTOMRIGHT")
+    Theme.roundedBorder(shape, 12)
+    button.background = Theme.box(shape, "tab")
+    button.background.fill:ClearAllPoints()
+    button.background.fill:SetPoint("TOPLEFT", 2, -2)
+    button.background.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+    button.label = ns.Widgets.text(shape, "goldSmall", "CENTER")
+    button.label:SetPoint("BOTTOM", 0, 9)
     button:SetScript("OnClick", function()
       PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
       Window.showTab(tab.key)
     end)
-    if index == 1 then button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2) end
+    frame.Tabs[index] = button
   end
-  PanelTemplates_SetNumTabs(frame, #tabs)
 end
 
 local function createFrame()
-  frame = CreateFrame("Frame", "CouchCraftFrame", UIParent, "ButtonFrameTemplate")
+  frame = CreateFrame("Frame", "CouchCraftFrame", UIParent, "BackdropTemplate")
   frame:Hide()
   frame:SetToplevel(true)
   frame:SetClampedToScreen(true)
-  frame:SetPortraitToAsset("Interface\\Icons\\Trade_Alchemy")
-  frame.Inset:Hide() -- chaque onglet place ses propres encarts
+  Theme.window(frame)
 
-  -- Plaque de titre, au-dessus de la bordure du cadre
-  frame.header = CreateFrame("Frame", nil, frame, "DialogHeaderTemplate")
-  frame.header:SetFrameLevel(frame.TitleContainer:GetFrameLevel() + 5)
-  frame.header:Setup(L.ADDON_NAME)
+  local medallion = Theme.medallion(frame, "Interface\\Icons\\Trade_Alchemy", 56)
+  medallion:SetPoint("CENTER", frame, "TOPLEFT", 12, -8)
+  medallion:SetFrameLevel(frame:GetFrameLevel() + 20)
+
+  -- Plaque de titre, à cheval sur la bordure du haut
+  local plate = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+  plate:SetSize(246, 30)
+  plate:SetPoint("CENTER", frame, "TOP", 0, -2)
+  plate:SetFrameLevel(frame:GetFrameLevel() + 20)
+  Theme.roundedBorder(plate, 12)
+  local plateFill = Theme.box(plate, "plate").fill
+  plateFill:ClearAllPoints()
+  plateFill:SetPoint("TOPLEFT", 2, -2)
+  plateFill:SetPoint("BOTTOMRIGHT", -2, 2)
+  local title = ns.Widgets.text(plate, "title", "CENTER")
+  title:SetPoint("CENTER")
+  title:SetText(L.ADDON_NAME)
+
+  local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", -5, -5)
+  close:SetScript("OnClick", function() frame:Hide() end)
 
   frame.footerLeft = ns.Widgets.text(frame, "goldSmall")
-  frame.footerLeft:SetPoint("BOTTOMLEFT", 12, 9)
-  frame.footerRight = ns.Widgets.text(frame, "whiteSmall", "RIGHT")
-  frame.footerRight:SetPoint("BOTTOMRIGHT", -24, 9)
+  frame.footerLeft:SetPoint("BOTTOMLEFT", 15, 11)
+  frame.footerRight = ns.Widgets.text(frame, "greySmall", "RIGHT")
+  frame.footerRight:SetPoint("BOTTOMRIGHT", -24, 11)
 
   frame:EnableMouse(true)
   frame:SetMovable(true)
@@ -146,7 +183,7 @@ local function createFrame()
   frame:SetResizable(true)
   local grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
   grip:SetPoint("BOTTOMRIGHT", -4, 4)
-  grip:SetFrameLevel(frame.TitleContainer:GetFrameLevel() + 5)
+  grip:SetFrameLevel(frame:GetFrameLevel() + 20)
   grip:Init(frame, MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT)
   grip:SetOnResizeStoppedCallback(function()
     frame:SetUserPlaced(false)

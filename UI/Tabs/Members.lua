@@ -40,31 +40,32 @@ local function toggleRow(row)
 end
 
 local function createRow(row)
-  Widgets.rowBackground(row)
+  Widgets.expandableBackground(row, ROW_HEIGHT)
   row.arrow = Widgets.expandArrow(row, function() toggleRow(row) end)
-  row.arrow:SetPoint("TOPRIGHT", -7, -7)
+  row.arrow:SetPoint("TOPRIGHT", -5, -4)
 
   row.seen = Widgets.text(row, "whiteSmall")
-  row.seen:SetPoint("TOPLEFT", row, "TOPRIGHT", -(ARROW_WIDTH + SEEN_WIDTH), -10)
+  row.seen:SetPoint("TOPLEFT", row, "TOPRIGHT", -(ARROW_WIDTH + SEEN_WIDTH) + 6, -11)
   row.group = Widgets.text(row, "greySmall")
-  row.group:SetPoint("TOPLEFT", row, "TOPRIGHT", -(ARROW_WIDTH + SEEN_WIDTH + GROUP_WIDTH), -10)
+  row.group:SetPoint("TOPLEFT", row, "TOPRIGHT", -(ARROW_WIDTH + SEEN_WIDTH + GROUP_WIDTH) + 6, -11)
   row.group:SetWidth(GROUP_WIDTH - 8)
 
-  local professionsLeft = -(ARROW_WIDTH + SEEN_WIDTH + GROUP_WIDTH + PROFESSIONS_WIDTH)
+  local professionsLeft = -(ARROW_WIDTH + SEEN_WIDTH + GROUP_WIDTH + PROFESSIONS_WIDTH) + 6
   row.professions = {}
   for i = 1, MAX_PROFESSIONS do
     local icon = row:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetPoint("TOPLEFT", row, "TOPRIGHT", professionsLeft + (i - 1) * 55, -6)
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     local level = Widgets.text(row, "whiteSmall")
     level:SetPoint("LEFT", icon, "RIGHT", 4, 0)
     row.professions[i] = { icon = icon, level = level }
   end
   row.noAddon = Widgets.text(row, "greySmall")
-  row.noAddon:SetPoint("TOPLEFT", row, "TOPRIGHT", professionsLeft, -10)
+  row.noAddon:SetPoint("TOPLEFT", row, "TOPRIGHT", professionsLeft, -11)
   row.noAddon:SetText(L.NO_ADDON)
 
-  row.name = Widgets.text(row, "white")
+  row.name = Widgets.text(row, "name")
   row.name:SetPoint("TOPLEFT", 10, -9)
   row.name:SetPoint("TOPRIGHT", professionsLeft - 8, -9)
 
@@ -127,12 +128,12 @@ function Tab.create(parent)
     showWithoutAddon = checked
     ns.Window.refresh()
   end)
-  withoutAddon:SetPoint("TOPRIGHT", -(withoutAddon.Text:GetStringWidth() + 14), -31)
+  withoutAddon:SetPoint("TOPRIGHT", -(withoutAddon.Text:GetStringWidth() + 18), -32)
   local online = Widgets.checkbox(parent, L.ONLINE, function(checked)
     onlineOnly = checked
     ns.Window.refresh()
   end)
-  online:SetPoint("RIGHT", withoutAddon, "LEFT", -(online.Text:GetStringWidth() + 10), 0)
+  online:SetPoint("RIGHT", withoutAddon, "LEFT", -(online.Text:GetStringWidth() + 18), 0)
   local group = Widgets.groupDropdown(parent, 200, filters, ns.Window.refresh)
   group:SetPoint("RIGHT", online, "LEFT", -12, 0)
   local search = Widgets.searchBox(parent, function(text)
@@ -140,28 +141,23 @@ function Tab.create(parent)
     filters.text = text
     ns.Window.refresh()
   end)
-  search:SetPoint("LEFT", parent, "TOPLEFT", 74, -44)
+  search:SetPoint("LEFT", parent, "TOPLEFT", 54, -40)
   search:SetPoint("RIGHT", group, "LEFT", -14, 0)
 
-  widgets.list = Widgets.list(parent, { height = rowHeight, create = createRow, update = updateRow })
-  widgets.list:SetPoint("TOPLEFT", 8, -84)
-  widgets.list:SetPoint("BOTTOMRIGHT", -8, 28)
-
-  local seen = Widgets.columnHeader(parent, L.COLUMN_SEEN)
-  seen:SetPoint("BOTTOMRIGHT", widgets.list, "TOPRIGHT", -31, 0)
-  seen:SetWidth(ARROW_WIDTH + SEEN_WIDTH)
-  local groups = Widgets.columnHeader(parent, L.COLUMN_GROUP)
-  groups:SetPoint("RIGHT", seen, "LEFT")
-  groups:SetWidth(GROUP_WIDTH)
-  local professions = Widgets.columnHeader(parent, L.COLUMN_PROFESSIONS)
-  professions:SetPoint("RIGHT", groups, "LEFT")
-  professions:SetWidth(PROFESSIONS_WIDTH)
-  local name = Widgets.columnHeader(parent, L.COLUMN_NAME, function()
-    descending = not descending
-    ns.Window.refresh()
-  end)
-  name:SetPoint("BOTTOMLEFT", widgets.list, "TOPLEFT", 4, 0)
-  name:SetPoint("RIGHT", professions, "LEFT")
+  widgets.list = Widgets.list(parent, {
+    height = rowHeight, create = createRow, update = updateRow, columnsRight = ARROW_WIDTH,
+    columns = {
+      { text = L.COLUMN_NAME, onClick = function()
+        descending = not descending
+        ns.Window.refresh()
+      end },
+      { text = L.COLUMN_PROFESSIONS, width = PROFESSIONS_WIDTH },
+      { text = L.COLUMN_GROUP, width = GROUP_WIDTH },
+      { text = L.COLUMN_SEEN, width = SEEN_WIDTH },
+    },
+  })
+  widgets.list:SetPoint("TOPLEFT", 12, -58)
+  widgets.list:SetPoint("BOTTOMRIGHT", -12, 30)
 end
 
 function Tab.refresh()

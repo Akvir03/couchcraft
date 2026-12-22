@@ -4,8 +4,9 @@ local L, Widgets, Text, Items = ns.L, ns.Widgets, ns.Text, ns.Items
 
 local Tab = { key = "orders" }
 
-local ROW_HEIGHT = 54
+local ROW_HEIGHT = 52
 local MAX_MISSING = 8
+local MISSING_LEFT = 330 -- début de la colonne des composants manquants
 local widgets = {}
 
 -- Couleur du texte de chaque statut (pas de pastille, voir la charte)
@@ -26,18 +27,19 @@ end
 ---------------------------------------------------------------------------
 -- Partie commune aux deux listes : icône, objet, joueur, statut
 ---------------------------------------------------------------------------
+-- right : limite des textes, depuis la gauche (positif) ou depuis la droite (négatif)
 local function createOrderInfo(row, left, right)
   Widgets.rowBackground(row)
-  row.icon = Widgets.itemIcon(row, 36)
+  row.icon = Widgets.itemIcon(row, 31)
   row.icon:SetPoint("LEFT", left, 0)
-  row.name = Widgets.text(row, "white")
-  row.name:SetPoint("TOPLEFT", left + 44, -6)
-  row.name:SetPoint("TOPRIGHT", right, -6)
+  row.name = Widgets.text(row, "name")
+  row.name:SetPoint("TOPLEFT", left + 41, -6)
+  row.name:SetPoint("TOPRIGHT", row, right < 0 and "TOPRIGHT" or "TOPLEFT", right, -6)
   row.detail = Widgets.text(row, "greySmall")
-  row.detail:SetPoint("TOPLEFT", left + 44, -22)
-  row.detail:SetPoint("TOPRIGHT", right, -22)
+  row.detail:SetPoint("TOPLEFT", left + 41, -21)
+  row.detail:SetPoint("TOPRIGHT", row, right < 0 and "TOPRIGHT" or "TOPLEFT", right, -21)
   row.status = Widgets.text(row, "whiteSmall")
-  row.status:SetPoint("TOPLEFT", left + 44, -36)
+  row.status:SetPoint("TOPLEFT", left + 41, -34)
 end
 
 local function updateOrderInfo(row, order, playerFormat)
@@ -60,19 +62,19 @@ end
 -- Commandes passées
 ---------------------------------------------------------------------------
 local function createPlacedRow(row)
-  createOrderInfo(row, 36, -400)
+  createOrderInfo(row, 34, MISSING_LEFT - 8)
   row.check = Widgets.checkbox(row, "", function(checked)
     row.data.checked = checked
     ns.Window.refresh()
   end)
-  row.check:SetPoint("LEFT", 5, 0)
+  row.check:SetPoint("LEFT", 10, 0)
 
   row.cost = Widgets.text(row, "white", "RIGHT")
   row.cost:SetPoint("RIGHT", -10, 0)
   row.missingTitle = Widgets.text(row, "goldSmall")
-  row.missingTitle:SetPoint("TOPLEFT", row, "TOPRIGHT", -390, -8)
-  row.missing = Widgets.reagentRow(row, 24, MAX_MISSING)
-  row.missing:SetPoint("TOPLEFT", row, "TOPRIGHT", -390, -23)
+  row.missingTitle:SetPoint("TOPLEFT", MISSING_LEFT, -7)
+  row.missing = Widgets.reagentRow(row, 22, MAX_MISSING)
+  row.missing:SetPoint("TOPLEFT", row, "TOPLEFT", MISSING_LEFT, -22)
 end
 
 local function updatePlacedRow(row, order)
@@ -126,40 +128,50 @@ end
 ---------------------------------------------------------------------------
 -- Construction de l'onglet
 ---------------------------------------------------------------------------
+-- Chaque panneau a la hauteur de ses lignes, dans la limite de la place disponible.
+local function layout()
+  local placed = Clamp(#ns.data.placedOrders, 1, 3) * ROW_HEIGHT + 8
+  local received = math.max(1, #ns.data.receivedOrders) * ROW_HEIGHT + 8
+  local free = widgets.placed:GetParent():GetHeight() - 52 - placed - 77 - 30
+  widgets.placed:SetHeight(placed)
+  widgets.received:SetHeight(math.min(received, free))
+end
+
 function Tab.create(parent)
-  local placedTitle = Widgets.text(parent, "title")
-  placedTitle:SetPoint("TOPLEFT", 74, -38)
+  local placedTitle = Widgets.text(parent, "section")
+  placedTitle:SetPoint("TOPLEFT", 48, -30)
   placedTitle:SetText(L.ORDERS_PLACED)
 
   widgets.placed = Widgets.list(parent, {
     height = ROW_HEIGHT, create = createPlacedRow, update = updatePlacedRow,
   })
-  widgets.placed:SetPoint("TOPLEFT", 8, -64)
-  widgets.placed:SetPoint("TOPRIGHT", -8, -64)
-  widgets.placed:SetHeight(3 * ROW_HEIGHT + 8)
+  widgets.placed:SetPoint("TOPLEFT", 12, -52)
+  widgets.placed:SetPoint("TOPRIGHT", -12, -52)
 
   widgets.summary = Widgets.text(parent, "gold")
-  widgets.summary:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 6, -9)
+  widgets.summary:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 3, -10)
   widgets.send = Widgets.button(parent, L.SEND_AUCTIONATOR, 170, ns.notAvailable)
-  widgets.send:SetPoint("TOPRIGHT", widgets.placed, "BOTTOMRIGHT", -2, -10)
+  widgets.send:SetPoint("TOPRIGHT", widgets.placed, "BOTTOMRIGHT", 0, -11)
   local help = Widgets.text(parent, "greySmall")
-  help:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 6, -26)
+  help:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 3, -26)
   help:SetPoint("TOPRIGHT", widgets.placed, "BOTTOMRIGHT", -182, -26)
   help:SetWordWrap(true)
   help:SetText(L.AUCTIONATOR_HELP)
 
-  local receivedTitle = Widgets.text(parent, "title")
-  receivedTitle:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 6, -62) -- laisse deux lignes à l'aide
+  local receivedTitle = Widgets.text(parent, "section")
+  receivedTitle:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 3, -56) -- laisse deux lignes à l'aide
   receivedTitle:SetText(L.ORDERS_RECEIVED)
 
   widgets.received = Widgets.list(parent, {
     height = ROW_HEIGHT, create = createReceivedRow, update = updateReceivedRow,
   })
-  widgets.received:SetPoint("TOPLEFT", receivedTitle, "BOTTOMLEFT", -6, -8)
-  widgets.received:SetPoint("BOTTOMRIGHT", -8, 28)
+  widgets.received:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 0, -77)
+  widgets.received:SetPoint("TOPRIGHT", widgets.placed, "BOTTOMRIGHT", 0, -77)
+  parent:HookScript("OnSizeChanged", layout)
 end
 
 function Tab.refresh()
+  layout()
   widgets.placed:SetRows(ns.data.placedOrders)
   widgets.received:SetRows(ns.data.receivedOrders)
 
