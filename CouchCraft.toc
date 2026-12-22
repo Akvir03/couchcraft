@@ -44,6 +44,7 @@ Game/Items.lua
 Game/RecipeBook.lua
 Game/ExternalBook.lua
 Game/AuctionPrices.lua
+Game/OrderBook.lua
 Game/Scanner.lua
 Game/Roster.lua
 Game/Sync.lua

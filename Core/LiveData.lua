@@ -47,10 +47,65 @@ local function buildRecipes(db)
   return recipes
 end
 
+-- Qui fournit les composants, vu par le client et par le crafteur
+local PROVIDERS = {
+  client = { client = "ME", crafter = "CRAFTER", discuss = "DISCUSS" },
+  crafter = { client = "CLIENT", crafter = "ME", discuss = "DISCUSS" },
+}
+
+local function needsReagents(order)
+  return order.matsBy ~= "crafter" and (order.status == "new" or order.status == "accepted")
+end
+
+-- Composants à acheter pour une commande. stock est entamé au passage : ce qui sert
+-- à une commande ne compte plus pour les suivantes.
+local function missingReagents(order, recipe, stock, countItem)
+  local missing = {}
+  if not recipe or not needsReagents(order) then return missing end
+  for _, reagent in ipairs(recipe.reagents) do
+    local itemID, needed = reagent.itemID, reagent.quantity * order.quantity
+    stock[itemID] = stock[itemID] or countItem(itemID)
+    local used = math.min(stock[itemID], needed)
+    stock[itemID] = stock[itemID] - used
+    if needed > used then missing[#missing + 1] = { itemID = itemID, quantity = needed - used } end
+  end
+  return missing
+end
+
+-- En cours d'abord, puis la plus récente
+local function compareOrders(a, b)
+  local finishedA, finishedB = ns.Orders.isFinished(a), ns.Orders.isFinished(b)
+  if finishedA ~= finishedB then return finishedB end
+  if a.createdAt ~= b.createdAt then return a.createdAt > b.createdAt end
+  return a.id < b.id
+end
+
+-- Commandes de tous mes personnages : passées, puis reçues
+local function buildOrders(db, now, countItem)
+  local lists, stock = { client = {}, crafter = {} }, {}
+  for id, order in pairs(db.orders) do
+    local role = ns.Orders.role(db, order)
+    if role and ns.Orders.check(id, order, now) then
+      local list, state = lists[role], db.orderStates[id]
+      list[#list + 1] = {
+        id = id, recipeID = order.recipeID, quantity = order.quantity, note = order.note,
+        player = role == "client" and order.to or order.from, reagents = PROVIDERS[role][order.matsBy],
+        status = order.status, createdAt = order.createdAt, checked = state ~= nil and state.checked == true,
+      }
+    end
+  end
+  table.sort(lists.client, compareOrders)
+  table.sort(lists.crafter, compareOrders)
+  for _, order in ipairs(lists.client) do
+    order.missing = missingReagents(db.orders[order.id], db.recipes[order.recipeID], stock, countItem)
+  end
+  return lists.client, lists.crafter
+end
+
 -- roster : groupes et membres donnés par le jeu, comme Roster.view()
 -- prices : { [itemID] = cuivre }, et pricesAt leur date ; jamais enregistrés avec les données
--- Les commandes sont vides : elles viendront avec leur étape.
-function LiveData.build(db, me, roster, prices, pricesAt)
+-- countItem(itemID) : quantité dans les sacs et la banque du personnage connecté
+function LiveData.build(db, me, roster, prices, pricesAt, now, countItem)
   local members = {}
   for name in pairs(db.characters) do members[#members + 1] = buildMember(db, name, me, roster) end
   for name, member in pairs(roster.members) do
@@ -65,9 +120,10 @@ function LiveData.build(db, me, roster, prices, pricesAt)
     if a.online ~= b.online then return a.online end
     return ns.Text.normalize(a.name) < ns.Text.normalize(b.name)
   end)
+  local placed, received = buildOrders(db, now, countItem)
   return {
     members = members, recipes = buildRecipes(db),
     groups = roster.groups, lastSync = db.lastSync, prices = prices or {}, pricesAt = pricesAt,
-    placedOrders = {}, receivedOrders = {},
+    placedOrders = placed, receivedOrders = received,
   }
 end

@@ -210,6 +210,10 @@ function Orders.news(db, now)
   return list
 end
 
+function Orders.setChecked(db, id, checked)
+  stateOf(db, id).checked = checked or nil
+end
+
 function Orders.markTold(db, id)
   stateOf(db, id).told = db.orders[id].signature
 end

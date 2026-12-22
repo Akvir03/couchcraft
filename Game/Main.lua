@@ -13,7 +13,8 @@ end
 
 function ns.loadData()
   if demo then return end
-  ns.data = ns.LiveData.build(ns.db, ns.me, ns.Roster.view(), ns.AuctionPrices.read(), ns.AuctionPrices.updatedAt())
+  ns.data = ns.LiveData.build(ns.db, ns.me, ns.Roster.view(), ns.AuctionPrices.read(), ns.AuctionPrices.updatedAt(),
+    GetServerTime(), ns.OrderBook.countItem)
 end
 
 -- Met l'interface à jour, une seule fois même si plusieurs changements se suivent.
@@ -23,6 +24,7 @@ function ns.refreshSoon()
   C_Timer.After(REFRESH_DELAY, function()
     refreshPlanned = false
     ns.ExternalBook.update()
+    ns.OrderBook.announce()
     ns.loadData()
     ns.Window.refresh()
   end)
@@ -63,6 +65,7 @@ function handlers.PLAYER_LOGIN()
   ns.Sync.start()
   ns.Roster.start()
   ns.Scanner.start()
+  ns.OrderBook.start()
 end
 
 local frame = CreateFrame("Frame")

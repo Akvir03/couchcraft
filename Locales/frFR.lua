@@ -147,6 +147,14 @@ ns.L = {
   ACCEPT = "Accepter",
   MARK_CRAFTED = "Marquer fabriquée",
   MARK_DELIVERED = "Marquer livrée",
+  ORDER_RESULT_saved = "Commande passée à %s : %s. Elle lui parviendra par la synchro, même après ta déconnexion.",
+  ORDER_RESULT_invalid = "Commande impossible : vérifie la quantité.",
+  ORDER_RESULT_notShared = "Commande impossible : tu n'as aucun groupe coché en commun avec ce joueur. Regarde dans Options, rubrique Partage.",
+  ORDER_NEWS_new = "Nouvelle commande de %s : %s",
+  ORDER_NEWS_accepted = "%s a accepté ta commande : %s",
+  ORDER_NEWS_declined = "%s a refusé ta commande : %s",
+  ORDER_NEWS_crafted = "%s a fabriqué ta commande : %s",
+  ORDER_NEWS_delivered = "%s a livré ta commande : %s",
   ORDERS_FOOTER = "Les commandes livrées ou annulées disparaissent après 14 jours",
 
   -- Membres

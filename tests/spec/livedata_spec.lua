@@ -101,4 +101,89 @@ describe("LiveData.build", function()
     assert.same({ [501] = 20 }, data.prices)
     assert.equals(NOW - 30, data.pricesAt)
   end)
+
+  describe("commandes", function()
+    local FIOLE, HERBE = 501, 502
+    local number, stock
+
+    local function add(from, to, changes)
+      number = number + 1
+      local fields = { from = from, to = to, recipeID = 10, quantity = 2, matsBy = "client" }
+      for key, value in pairs(changes or {}) do fields[key] = value end
+      local id, order = ns.Orders.new(fields, NOW - 1000 + number, function() return 1000 + number end)
+      if fields.status then ns.Orders.change(order, fields.status, NOW - 500) end
+      db.orders[id] = order
+      return id
+    end
+    local function build()
+      data = ns.LiveData.build(db, ME, { groups = {}, members = {} }, {}, nil, NOW,
+        function(itemID) return stock[itemID] or 0 end)
+    end
+
+    before_each(function()
+      number, stock = 0, {}
+      ns.Store.saveRecipe(db, 10, { itemID = 13510, skillLineID = ALCHEMY,
+        reagents = { { itemID = FIOLE, quantity = 1 }, { itemID = HERBE, quantity = 10 } } }, "frFR", "Flacon")
+    end)
+
+    it("range celles de tous mes personnages en passées et reçues", function()
+      local placed, byAlt = add(ME, OTHER, { note = "Merci" }), add(ALT, OTHER)
+      local received = add(OTHER, ALT, { matsBy = "crafter" })
+      add(OTHER, "Quelqu'un")
+      build()
+      assert.equals(2, #data.placedOrders)
+      assert.equals(byAlt, data.placedOrders[1].id)
+      local order = data.placedOrders[2]
+      order.missing = nil
+      assert.same({ id = placed, recipeID = 10, quantity = 2, player = OTHER, reagents = "ME", note = "Merci",
+        status = "new", createdAt = NOW - 999, checked = false }, order)
+      assert.equals(1, #data.receivedOrders)
+      assert.equals(received, data.receivedOrders[1].id)
+      assert.equals(OTHER, data.receivedOrders[1].player)
+      assert.equals("ME", data.receivedOrders[1].reagents)
+    end)
+
+    it("met les terminées à la fin et ne montre pas les trop vieilles", function()
+      local finished = add(OTHER, ME, { status = "declined" })
+      local first, second = add(OTHER, ME), add(OTHER, ME, { status = "accepted" })
+      build()
+      assert.same({ second, first, finished },
+        { data.receivedOrders[1].id, data.receivedOrders[2].id, data.receivedOrders[3].id })
+      data = ns.LiveData.build(db, ME, { groups = {}, members = {} }, {}, nil, NOW + 20 * 86400, function() return 0 end)
+      assert.equals(2, #data.receivedOrders)
+    end)
+
+    it("retient les commandes cochées", function()
+      local id = add(ME, OTHER)
+      db.orderStates[id] = { checked = true }
+      build()
+      assert.is_true(data.placedOrders[1].checked)
+    end)
+
+    it("ne compte mon stock qu'une fois pour deux commandes", function()
+      add(ME, OTHER)
+      add(ME, OTHER)
+      stock = { [FIOLE] = 50, [HERBE] = 25 }
+      build()
+      assert.same({}, data.placedOrders[1].missing)
+      assert.same({ { itemID = HERBE, quantity = 15 } }, data.placedOrders[2].missing)
+    end)
+
+    it("n'a rien à acheter si le crafteur fournit, ou une fois l'objet fabriqué", function()
+      add(ME, OTHER, { matsBy = "crafter" })
+      add(ME, OTHER, { status = "crafted" })
+      add(ME, OTHER, { status = "cancelled" })
+      build()
+      for _, order in ipairs(data.placedOrders) do assert.same({}, order.missing) end
+      add(ME, OTHER, { matsBy = "discuss", status = "accepted" })
+      build()
+      assert.same({ { itemID = FIOLE, quantity = 2 }, { itemID = HERBE, quantity = 20 } }, data.placedOrders[1].missing)
+    end)
+
+    it("accepte une recette que ce PC ne connaît pas encore", function()
+      add(ME, OTHER, { recipeID = 77 })
+      build()
+      assert.same({}, data.placedOrders[1].missing)
+    end)
+  end)
 end)

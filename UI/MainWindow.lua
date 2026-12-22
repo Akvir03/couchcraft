@@ -81,6 +81,10 @@ function Window.setFooter(left, right)
   frame.footerRight:SetText(right or "")
 end
 
+function Window.isShown()
+  return frame ~= nil and frame:IsShown()
+end
+
 function Window.refresh()
   if not frame or not frame:IsShown() then return end
   updateTabs()
