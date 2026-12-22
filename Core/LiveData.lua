@@ -53,6 +53,7 @@ local PROVIDERS = {
   crafter = { client = "CLIENT", crafter = "ME", discuss = "DISCUSS" },
 }
 
+-- Rien à acheter si le crafteur fournit les composants, ou si l'objet est déjà fabriqué.
 local function needsReagents(order)
   return order.matsBy ~= "crafter" and (order.status == "new" or order.status == "accepted")
 end
@@ -87,11 +88,12 @@ local function buildOrders(db, now, countItem)
     local role = ns.Orders.role(db, order)
     if role and ns.Orders.check(id, order, now) then
       local list, state = lists[role], db.orderStates[id]
+      local canPrepare = role == "client" and needsReagents(order)
       list[#list + 1] = {
         id = id, recipeID = order.recipeID, quantity = order.quantity, note = order.note,
         player = role == "client" and order.to or order.from, reagents = PROVIDERS[role][order.matsBy],
         status = order.status, createdAt = order.createdAt,
-        checked = state ~= nil and state.checked == true and not ns.Orders.isFinished(order),
+        canPrepare = canPrepare, checked = canPrepare and state ~= nil and state.checked == true,
       }
     end
   end

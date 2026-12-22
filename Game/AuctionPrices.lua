@@ -1,4 +1,4 @@
--- Prix des composants, lus dans Auctionator par son API publique. Seul fichier qui lui parle.
+-- Prix des composants et liste de courses, par l'API publique d'Auctionator. Seul fichier qui lui parle.
 -- Sans Auctionator, ou s'il a changé, il n'y a simplement pas de prix.
 local addonName, ns = ...
 
@@ -29,6 +29,34 @@ end
 -- Auctionator garde des prix séparés pour chaque faction : la date suit.
 function AuctionPrices.updatedAt()
   return ns.db.pricesAt[UnitFactionGroup("player")]
+end
+
+function AuctionPrices.canCreateList()
+  local api = getApi()
+  return api ~= nil and api.CreateShoppingList ~= nil and api.ConvertToSearchString ~= nil
+end
+
+-- Vrai si Auctionator a déjà vu l'objet chez un marchand
+function AuctionPrices.isSoldByVendor(itemID)
+  local api = getApi()
+  if not api then return false end
+  local ok, price = pcall(api.GetVendorPriceByItemID, addonName, itemID)
+  return ok and price ~= nil
+end
+
+-- terms : { name, quantity }… La liste du même nom est remplacée. Renvoie vrai si elle est créée.
+-- Auctionator lance la recherche si son onglet est ouvert ; l'achat reste au joueur.
+function AuctionPrices.createList(listName, terms)
+  if not AuctionPrices.canCreateList() then return false end
+  local api = getApi()
+  return (pcall(function()
+    local searches = {}
+    for index, term in ipairs(terms) do
+      searches[index] = api.ConvertToSearchString(addonName,
+        { searchString = term.name, isExact = true, quantity = term.quantity })
+    end
+    api.CreateShoppingList(addonName, listName, searches)
+  end))
 end
 
 -- Aussi appelé après une simple recherche : Auctionator ne dit pas si c'était un scan complet.

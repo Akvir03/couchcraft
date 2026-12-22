@@ -81,7 +81,7 @@ describe("Tri du catalogue par coût", function()
 end)
 
 describe("Prix lus dans Auctionator", function()
-  local game, ns, refreshes, onUpdate, auctions, vendors, ages
+  local game, ns, refreshes, onUpdate, auctions, vendors, ages, lists
 
   local function start(withAuctionator)
     Auctionator = withAuctionator and { API = { v1 = {
@@ -92,6 +92,11 @@ describe("Prix lus dans Auctionator", function()
       GetAuctionAgeByItemID = function(_, itemID) return ages[itemID] end,
       GetVendorPriceByItemID = function(_, itemID) return vendors[itemID] end,
       RegisterForDBUpdate = function(_, callback) onUpdate = callback end,
+      ConvertToSearchString = function(caller, term)
+        assert.equals("CouchCraft", caller)
+        return ("%s|%s|%d"):format(term.searchString, tostring(term.isExact), term.quantity)
+      end,
+      CreateShoppingList = function(_, name, terms) lists[name] = terms end,
     } } } or nil
     ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Orders.lua", "Core/Catalog.lua", "Game/AuctionPrices.lua")
     ns.db = ns.Store.prepare(nil, game.now)
@@ -104,7 +109,7 @@ describe("Prix lus dans Auctionator", function()
   before_each(function()
     game = newGame()
     function UnitFactionGroup() return "Alliance", "Alliance" end
-    refreshes, onUpdate = 0, nil
+    refreshes, onUpdate, lists = 0, nil, {}
     auctions, vendors, ages = { [HERB] = 45, [LOTUS] = 900 }, { [VIAL] = 25 }, { [HERB] = 0, [LOTUS] = 40 }
   end)
 
@@ -141,6 +146,31 @@ describe("Prix lus dans Auctionator", function()
     game.fire("MERCHANT_CLOSED")
     assert.equals(1, refreshes)
     assert.is_nil(ns.AuctionPrices.updatedAt())
+  end)
+
+  it("crée une liste de courses avec le nom exact et la quantité", function()
+    start(true)
+    assert.is_true(ns.AuctionPrices.canCreateList())
+    assert.is_true(ns.AuctionPrices.createList("Courses", { { name = "Lotus noir", quantity = 3 } }))
+    assert.same({ Courses = { "Lotus noir|true|3" } }, lists)
+  end)
+
+  it("sait si un composant se vend chez un marchand", function()
+    start(true)
+    assert.is_true(ns.AuctionPrices.isSoldByVendor(VIAL))
+    assert.is_false(ns.AuctionPrices.isSoldByVendor(HERB))
+  end)
+
+  it("ne crée pas de liste sans Auctionator ou s'il a changé", function()
+    start(false)
+    assert.is_false(ns.AuctionPrices.canCreateList())
+    assert.is_false(ns.AuctionPrices.createList("Courses", {}))
+    assert.is_false(ns.AuctionPrices.isSoldByVendor(VIAL))
+    start(true)
+    Auctionator.API.v1.CreateShoppingList = function() error("autre format") end
+    assert.is_false(ns.AuctionPrices.createList("Courses", {}))
+    Auctionator.API.v1.CreateShoppingList = nil
+    assert.is_false(ns.AuctionPrices.canCreateList())
   end)
 
   it("se passe des prix si Auctionator a changé", function()

@@ -6,6 +6,9 @@ local OrderBook = {}
 ns.OrderBook = OrderBook
 
 local LOGIN_DELAY = 8 -- après les messages d'accueil du jeu
+local NAME_DELAY, NAME_TRIES = 0.5, 10 -- attente des noms d'objets pas encore chargés
+
+local shoppingRequest -- dernier envoi demandé à Auctionator ; un nouveau clic le remplace
 
 -- Le nom de l'objet peut manquer juste après la connexion : celui de la recette est déjà enregistré.
 local function describe(order)
@@ -43,6 +46,62 @@ function OrderBook.countItem(itemID)
   return C_Item.GetItemCount(itemID, true)
 end
 
+---------------------------------------------------------------------------
+-- Liste de courses
+---------------------------------------------------------------------------
+-- Auctionator cherche par nom : le jeu doit d'abord les avoir tous chargés.
+local function loadNames(...)
+  local complete = true
+  for _, list in ipairs({ ... }) do
+    for _, entry in ipairs(list) do
+      local name = C_Item.GetItemNameByID(entry.itemID)
+      entry.name = name ~= "" and name or nil
+      if not entry.name then
+        complete = false
+        C_Item.RequestLoadItemDataByID(entry.itemID)
+      end
+    end
+  end
+  return complete
+end
+
+local function createList(auction, vendor)
+  local terms, atVendor = {}, {}
+  for index, entry in ipairs(auction) do terms[index] = { name = entry.name, quantity = entry.quantity } end
+  for index, entry in ipairs(vendor) do atVendor[index] = L.ORDER_ITEM:format(entry.quantity, entry.name) end
+  if not ns.AuctionPrices.createList(L.ADDON_NAME, terms) then
+    ns.print(L.SHOPPING_FAILED)
+    return
+  end
+  if #terms == 0 then
+    ns.print(L.SHOPPING_EMPTY)
+  else
+    ns.print((#terms > 1 and L.SHOPPING_SENT_MANY or L.SHOPPING_SENT_ONE):format(#terms))
+  end
+  if #atVendor > 0 then ns.print(L.SHOPPING_VENDOR:format(table.concat(atVendor, L.LIST_SEPARATOR))) end
+end
+
+-- placedOrders : commandes passées de LiveData ; seules les cochées comptent
+function OrderBook.sendShopping(placedOrders)
+  local auction, vendor = ns.Orders.shoppingList(placedOrders, ns.AuctionPrices.isSoldByVendor)
+  local request = {}
+  shoppingRequest = request
+  local function try(left)
+    if shoppingRequest ~= request then return end
+    if loadNames(auction, vendor) then
+      createList(auction, vendor)
+    elseif left == 0 then
+      ns.print(L.SHOPPING_NO_NAMES)
+    else
+      C_Timer.After(NAME_DELAY, function() try(left - 1) end)
+    end
+  end
+  try(NAME_TRIES)
+end
+
+---------------------------------------------------------------------------
+-- Annonces
+---------------------------------------------------------------------------
 -- Annonce ce qui a changé sur mes commandes, une seule fois. En combat, ce sera pour après.
 function OrderBook.announce()
   if InCombatLockdown() then return end

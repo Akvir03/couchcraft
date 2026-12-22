@@ -154,11 +154,11 @@ function ns.createFakeData(now)
     placedOrders = {
       {
         recipeID = 13510, quantity = 5, player = "Lyrandel Aubétoile", reagents = "ME", status = "accepted",
-        createdAt = now - 30 * HOUR, checked = true, missing = reagentList(8846, 120, 13423, 50, 13468, 5, 8925, 5),
+        createdAt = now - 30 * HOUR, canPrepare = true, checked = true, missing = reagentList(8846, 120, 13423, 50, 13468, 5, 8925, 5),
       },
       {
         recipeID = 13446, quantity = 20, player = "Brakk Tranchefer", reagents = "ME", status = "new",
-        createdAt = now - 12 * 60, checked = true, missing = reagentList(13464, 40, 8925, 20),
+        createdAt = now - 12 * 60, canPrepare = true, checked = true, missing = reagentList(13464, 40, 8925, 20),
       },
       {
         recipeID = 9149, quantity = 1, player = "Mélisse Vertfeuille", reagents = "CRAFTER",

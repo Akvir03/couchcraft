@@ -155,6 +155,14 @@ ns.L = {
   ORDERS_CHECKED_NONE = "Coche les commandes à préparer",
   AUCTIONATOR_HELP = "Crée la liste de courses « CouchCraft » dans Auctionator. Tu lances la recherche et tu achètes toi-même à l'Hôtel des ventes.",
   SEND_AUCTIONATOR = "Envoyer à Auctionator",
+  AUCTIONATOR_NEEDED = "L'addon Auctionator est nécessaire pour utiliser ce bouton.",
+  SHOPPING_SENT_ONE = "Liste « CouchCraft » mise à jour dans Auctionator : %d composant.",
+  SHOPPING_SENT_MANY = "Liste « CouchCraft » mise à jour dans Auctionator : %d composants.",
+  SHOPPING_EMPTY = "Rien à acheter à l'Hôtel des ventes pour les commandes cochées.",
+  SHOPPING_VENDOR = "À acheter chez un marchand : %s",
+  SHOPPING_FAILED = "Auctionator n'a pas pu créer la liste de courses.",
+  SHOPPING_NO_NAMES = "Le jeu n'a pas encore chargé tous les noms d'objets. Réessaie dans quelques secondes.",
+  LIST_SEPARATOR = ", ",
   -- Âge d'une commande, à côté de son statut
   ORDER_SINCE = "·  %s",
   ORDER_AGE = {

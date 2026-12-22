@@ -136,7 +136,7 @@ describe("LiveData.build", function()
       local order = data.placedOrders[2]
       order.missing = nil
       assert.same({ id = placed, recipeID = 10, quantity = 2, player = OTHER, reagents = "ME", note = "Merci",
-        status = "new", createdAt = NOW - 999, checked = false }, order)
+        status = "new", createdAt = NOW - 999, canPrepare = true, checked = false }, order)
       assert.equals(1, #data.receivedOrders)
       assert.equals(received, data.receivedOrders[1].id)
       assert.equals(OTHER, data.receivedOrders[1].player)
@@ -161,6 +161,23 @@ describe("LiveData.build", function()
       ns.Orders.change(db.orders[id], "declined", NOW - 400)
       build()
       assert.is_false(data.placedOrders[1].checked) -- plus rien à préparer
+    end)
+
+    it("ne laisse préparer que les commandes dont je peux fournir les composants", function()
+      local function canPrepare(matsBy, status)
+        db.orders = {}
+        db.orderStates[add(ME, OTHER, { matsBy = matsBy, status = status })] = { checked = true }
+        build()
+        local order = data.placedOrders[1]
+        assert.equals(order.canPrepare, order.checked) -- une ancienne coche ne compte plus
+        return order.canPrepare
+      end
+      assert.is_true(canPrepare("client"))
+      assert.is_true(canPrepare("client", "accepted"))
+      assert.is_true(canPrepare("discuss"))
+      assert.is_false(canPrepare("crafter"))
+      assert.is_false(canPrepare("crafter", "accepted"))
+      assert.is_false(canPrepare("client", "crafted"))
     end)
 
     it("ne compte mon stock qu'une fois pour deux commandes", function()

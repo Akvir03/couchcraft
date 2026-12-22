@@ -250,6 +250,31 @@ describe("Commande", function()
   end)
 end)
 
+describe("Liste de courses", function()
+  local list = load("Core/Orders.lua").Orders.shoppingList
+  local HERB, VIAL, LOTUS = 501, 502, 503
+  local function sold(itemID) return itemID == VIAL end
+
+  it("réunit les composants des commandes cochées, et d'elles seules", function()
+    local auction, vendor = list({
+      { checked = true, missing = { { itemID = HERB, quantity = 30 }, { itemID = LOTUS, quantity = 1 } } },
+      { checked = false, missing = { { itemID = HERB, quantity = 500 } } },
+      { checked = true, missing = { { itemID = HERB, quantity = 12 } } },
+    }, sold)
+    assert.same({ { itemID = HERB, quantity = 42 }, { itemID = LOTUS, quantity = 1 } }, auction)
+    assert.same({}, vendor)
+  end)
+
+  it("met à part ce qui s'achète chez un marchand", function()
+    local auction, vendor = list({
+      { checked = true, missing = { { itemID = VIAL, quantity = 5 }, { itemID = HERB, quantity = 1 } } },
+      { checked = true, missing = { { itemID = VIAL, quantity = 2 } } },
+    }, sold)
+    assert.same({ { itemID = HERB, quantity = 1 } }, auction)
+    assert.same({ { itemID = VIAL, quantity = 7 } }, vendor)
+  end)
+end)
+
 describe("Voyage des commandes", function()
   local network, ns
   local CID, DAN = "Cid Trois", "Dan Quatre"

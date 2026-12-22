@@ -116,7 +116,7 @@ end
 local function updatePlacedRow(row, order)
   updateOrderInfo(row, order, L.ORDER_FOR)
   local nothing, finished = #order.missing == 0, ns.Orders.isFinished(order)
-  row.check:SetShown(not finished)
+  row.check:SetShown(order.canPrepare == true)
   row.check:SetChecked(order.checked and true or false)
   row.selected:SetShown(order.checked and true or false)
   row.missingTitle:SetShown(not finished)
@@ -166,6 +166,23 @@ end
 ---------------------------------------------------------------------------
 -- Construction de l'onglet
 ---------------------------------------------------------------------------
+local function sendToAuctionator()
+  if ns.isDemo() then
+    ns.notAvailable()
+    return
+  end
+  ns.loadData() -- mes sacs ont pu changer
+  ns.OrderBook.sendShopping(ns.data.placedOrders)
+  ns.Window.refresh()
+end
+
+local function showSendTooltip(button)
+  if ns.AuctionPrices.canCreateList() then return end
+  GameTooltip:SetOwner(button, "ANCHOR_TOP")
+  GameTooltip:SetText(L.AUCTIONATOR_NEEDED, 1, 1, 1, 1, true)
+  GameTooltip:Show()
+end
+
 -- Chaque panneau a la hauteur de ses lignes, dans la limite de la place disponible.
 local function layout()
   local placed = Clamp(#ns.data.placedOrders, 1, 3) * ROW_HEIGHT + 8
@@ -188,7 +205,10 @@ function Tab.create(parent)
 
   widgets.summary = Widgets.text(parent, "gold")
   widgets.summary:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 3, -10)
-  widgets.send = Widgets.button(parent, L.SEND_AUCTIONATOR, 140, ns.notAvailable)
+  widgets.send = Widgets.button(parent, L.SEND_AUCTIONATOR, 140, sendToAuctionator)
+  widgets.send:SetMotionScriptsWhileDisabled(true)
+  widgets.send:HookScript("OnEnter", showSendTooltip)
+  widgets.send:HookScript("OnLeave", GameTooltip_Hide)
   widgets.send:SetPoint("TOPRIGHT", widgets.placed, "BOTTOMRIGHT", 0, -11)
   local help = Widgets.text(parent, "greySmall")
   help:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 3, -26)
@@ -228,7 +248,7 @@ function Tab.refresh()
     widgets.summary:SetText((checked > 1 and L.ORDERS_CHECKED_MANY or L.ORDERS_CHECKED_ONE)
       :format(checked, Widgets.cost(total, isPartial)))
   end
-  widgets.send:SetEnabled(checked > 0)
+  widgets.send:SetEnabled(checked > 0 and (ns.isDemo() or ns.AuctionPrices.canCreateList()))
   ns.Window.setFooter(Widgets.priceDate(), L.ORDERS_FOOTER)
 end
 

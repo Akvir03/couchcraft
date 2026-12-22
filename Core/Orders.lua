@@ -190,6 +190,26 @@ function Orders.clean(db, now)
   for _, id in ipairs(orphans) do db.orderStates[id] = nil end
 end
 
+-- Composants manquants des commandes cochées, réunis par objet : { itemID, quantity }…
+-- list : commandes passées de LiveData. Renvoie ce qui s'achète à l'Hôtel des ventes, puis chez un marchand.
+function Orders.shoppingList(list, isSoldByVendor)
+  local auction, vendor, byItem = {}, {}, {}
+  for _, order in ipairs(list) do
+    for _, reagent in ipairs(order.checked and order.missing or {}) do
+      local entry = byItem[reagent.itemID]
+      if entry then
+        entry.quantity = entry.quantity + reagent.quantity
+      else
+        entry = { itemID = reagent.itemID, quantity = reagent.quantity }
+        byItem[reagent.itemID] = entry
+        local target = isSoldByVendor(reagent.itemID) and vendor or auction
+        target[#target + 1] = entry
+      end
+    end
+  end
+  return auction, vendor
+end
+
 ---------------------------------------------------------------------------
 -- Annonces au joueur
 ---------------------------------------------------------------------------

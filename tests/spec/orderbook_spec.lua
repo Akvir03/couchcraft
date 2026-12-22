@@ -130,6 +130,62 @@ describe("OrderBook", function()
     assert.same({}, chat)
   end)
 
+  describe("liste de courses", function()
+    local HERB, VIAL = 501, 502
+    local lists, accepted
+
+    local function send(...)
+      ns.OrderBook.sendShopping({ { checked = true, missing = { ... } } })
+    end
+
+    before_each(function()
+      lists, accepted = {}, true
+      game.items = { [HERB] = { name = "Lotus noir", loaded = true }, [VIAL] = { name = "Fiole", loaded = true } }
+      ns.AuctionPrices = {
+        isSoldByVendor = function(itemID) return itemID == VIAL end,
+        createList = function(name, terms) lists[#lists + 1] = { name, terms } return accepted end,
+      }
+    end)
+
+    it("part dans Auctionator, et rappelle ce qui s'achète chez un marchand", function()
+      send({ itemID = HERB, quantity = 3 }, { itemID = VIAL, quantity = 5 })
+      assert.same({ { "CouchCraft", { { name = "Lotus noir", quantity = 3 } } } }, lists)
+      assert.equals(2, #chat)
+      assert.is_true(chat[1]:find("1 composant", 1, true) ~= nil)
+      assert.equals("À acheter chez un marchand : 5 × Fiole", chat[2])
+    end)
+
+    it("attend le nom d'un objet que le jeu n'a pas encore chargé, une seule fois", function()
+      game.items[HERB].loaded = false
+      send({ itemID = HERB, quantity = 3 })
+      send({ itemID = HERB, quantity = 4 }) -- deuxième clic pendant l'attente
+      assert.same({}, lists)
+      game.wait(3)
+      assert.same({ { "CouchCraft", { { name = "Lotus noir", quantity = 4 } } } }, lists)
+    end)
+
+    it("prévient si un nom n'arrive jamais, sans toucher à la liste", function()
+      game.items[HERB] = { missing = true }
+      send({ itemID = HERB, quantity = 3 })
+      game.wait(30)
+      assert.same({}, lists)
+      assert.equals(1, #chat)
+    end)
+
+    it("vide l'ancienne liste quand il n'y a plus rien à acheter", function()
+      send()
+      assert.same({ { "CouchCraft", {} } }, lists)
+      assert.is_true(chat[1]:find("Rien à acheter", 1, true) ~= nil)
+    end)
+
+    it("prévient si Auctionator refuse la liste", function()
+      accepted = false
+      send({ itemID = HERB, quantity = 3 })
+      assert.equals(1, #chat)
+      assert.is_nil(chat[1]:find("mise à jour", 1, true))
+    end)
+  end)
+
   it("suit les sacs seulement quand la fenêtre est ouverte", function()
     shown = false
     game.fire("BAG_UPDATE_DELAYED")
