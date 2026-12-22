@@ -30,7 +30,7 @@ end
 -- right : limite des textes, depuis la gauche (positif) ou depuis la droite (négatif)
 local function createOrderInfo(row, left, right)
   Widgets.rowBackground(row)
-  row.icon = Widgets.itemIcon(row, 31)
+  row.icon = Widgets.itemIcon(row, 31, true)
   row.icon:SetPoint("LEFT", left, 0)
   row.name = Widgets.text(row, "name")
   row.name:SetPoint("TOPLEFT", left + 41, -6)
@@ -93,16 +93,16 @@ end
 ---------------------------------------------------------------------------
 -- Actions du crafteur selon le statut : texte, nouveau statut, largeur (de droite à gauche)
 local ACTIONS = {
-  new = { { "ACCEPT", "accepted", 90 }, { "DECLINE", "declined", 90 } },
-  accepted = { { "MARK_CRAFTED", "crafted", 140 } },
-  crafted = { { "MARK_DELIVERED", "delivered", 140 } },
+  new = { { "ACCEPT", "accepted", 72 }, { "DECLINE", "declined", 72 } },
+  accepted = { { "MARK_CRAFTED", "crafted", 115 } },
+  crafted = { { "MARK_DELIVERED", "delivered", 115 } },
 }
 
 local function createReceivedRow(row)
   createOrderInfo(row, 8, -210)
   row.actions = {}
   for i = 1, 2 do
-    row.actions[i] = Widgets.button(row, "", 90, function(self)
+    row.actions[i] = Widgets.button(row, "", 72, function(self)
       row.data.status = self.newStatus
       ns.Window.refresh()
     end)
@@ -150,7 +150,7 @@ function Tab.create(parent)
 
   widgets.summary = Widgets.text(parent, "gold")
   widgets.summary:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 3, -10)
-  widgets.send = Widgets.button(parent, L.SEND_AUCTIONATOR, 170, ns.notAvailable)
+  widgets.send = Widgets.button(parent, L.SEND_AUCTIONATOR, 140, ns.notAvailable)
   widgets.send:SetPoint("TOPRIGHT", widgets.placed, "BOTTOMRIGHT", 0, -11)
   local help = Widgets.text(parent, "greySmall")
   help:SetPoint("TOPLEFT", widgets.placed, "BOTTOMLEFT", 3, -26)

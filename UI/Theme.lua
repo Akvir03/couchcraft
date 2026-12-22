@@ -23,7 +23,7 @@ local function color(hex)
   return CreateColor(channel(1), channel(3), channel(5), 1)
 end
 
--- Dégradé vertical (haut, bas) et bordure d'un pixel
+-- Dégradé (haut puis bas, ou gauche puis droite si horizontal) et bordure d'un pixel
 local STYLES = {
   window = { "17130e", "15110c", "2b2519" },
   panel = { "0d0b09", "0b0907", "2b261c" },
@@ -32,7 +32,7 @@ local STYLES = {
   header = { "2c271d", "17110d", "393530" },
   item = { "211d17", "13100a", "2a261c" },
   itemSelected = { "543f19", "2e220b", "8a7958" },
-  row = { "312a06", "282206", "6a6032" },
+  row = { "352d08", "120f09", "4f4731", horizontal = true },
   detail = { "060403", "060403", "4d4629" },
   plate = { "2d2211", "150e0c", "150e0c" },
   tab = { "0f0402", "1c0a04", "0f0402" },
@@ -74,8 +74,13 @@ function Theme.box(parent, style, inset)
   edge("TOPRIGHT", "BOTTOMRIGHT", false)
 
   function box:SetStyle(name)
-    local top, bottom, border = unpack(STYLES[name])
-    self.fill:SetGradient("VERTICAL", color(bottom), color(top))
+    local colors = STYLES[name]
+    local first, last, border = unpack(colors)
+    if colors.horizontal then
+      self.fill:SetGradient("HORIZONTAL", color(first), color(last))
+    else
+      self.fill:SetGradient("VERTICAL", color(last), color(first))
+    end
     local r, g, b = color(border):GetRGB()
     for _, line in ipairs(self.edges) do line:SetVertexColor(r, g, b) end
   end
@@ -114,6 +119,36 @@ function Theme.border(frame, thickness, hex)
     local square = piece()
     square:SetSize(thickness - 1, thickness - 1)
     square:SetPoint(corner[1], corner[2], corner[3])
+  end
+end
+
+-- Contour carré d'un pixel entouré d'un léger halo, pour les icônes d'objet.
+-- Renvoie la fonction qui le colore ; sans couleur, il est masqué.
+function Theme.glow(frame)
+  local lines = {}
+  local function ring(offset, alpha)
+    local function line(first, x1, y1, second, x2, y2, horizontal)
+      local texture = solid(frame, "OVERLAY", 0)
+      texture:SetPoint(first, x1 * offset, y1 * offset)
+      texture:SetPoint(second, x2 * offset, y2 * offset)
+      if horizontal then texture:SetHeight(1) else texture:SetWidth(1) end
+      lines[#lines + 1] = { texture = texture, alpha = alpha }
+    end
+    line("TOPLEFT", -1, 1, "TOPRIGHT", 1, 1, true)
+    line("BOTTOMLEFT", -1, -1, "BOTTOMRIGHT", 1, -1, true)
+    line("TOPLEFT", -1, 1, "BOTTOMLEFT", -1, -1, false)
+    line("TOPRIGHT", 1, 1, "BOTTOMRIGHT", 1, -1, false)
+  end
+  ring(0, 0.55)
+  ring(1, 0.22)
+  ring(2, 0.12)
+  ring(3, 0.05)
+
+  return function(r, g, b)
+    for _, line in ipairs(lines) do
+      line.texture:SetShown(r ~= nil)
+      if r then line.texture:SetVertexColor(r, g, b, line.alpha) end
+    end
   end
 end
 
@@ -174,9 +209,9 @@ local function newFont(name, file, size, hex)
 end
 
 Theme.fonts = {
-  title = newFont("Title", TITLE_FILE, 16, "ffd100"),
-  section = newFont("Section", TITLE_FILE, 13, "ffd100"),
-  name = newFont("Name", TITLE_FILE, 12, "ffffff"),
+  title = newFont("Title", TITLE_FILE, 14, "ffd100"),
+  section = newFont("Section", TITLE_FILE, 12, "ffd100"),
+  name = newFont("Name", TITLE_FILE, 11, "ffffff"),
   gold = newFont("Gold", TEXT_FILE, 12, "ffd100"),
   goldSmall = newFont("GoldSmall", TEXT_FILE, 11, "ffd100"),
   white = newFont("White", TEXT_FILE, 12, "ffffff"),

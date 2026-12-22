@@ -252,7 +252,8 @@ local function showIconTooltip(icon)
   GameTooltip:Show()
 end
 
-function Widgets.itemIcon(parent, size)
+-- glow : contour et halo à la couleur de qualité (grandes icônes)
+function Widgets.itemIcon(parent, size, glow)
   local icon = CreateFrame("Button", nil, parent)
   icon:SetSize(size, size)
 
@@ -265,8 +266,7 @@ function Widgets.itemIcon(parent, size)
   icon.texture:SetAllPoints()
   icon.texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
-  icon.IconBorder = icon:CreateTexture(nil, "ARTWORK") -- clé attendue par SetItemButtonQuality
-  icon.IconBorder:SetAllPoints()
+  local setGlow = glow and Theme.glow(icon) or nop
 
   icon.count = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
   icon.count:SetPoint("BOTTOMRIGHT", 1, 0)
@@ -283,7 +283,9 @@ function Widgets.itemIcon(parent, size)
     self.itemID, self.spellID = itemID, nil
     self.texture:SetTexture(C_Item.GetItemIconByID(itemID))
     self.count:SetText(quantity and quantity > 1 and quantity or "")
-    SetItemButtonQuality(self, C_Item.GetItemQualityByID(itemID) or Enum.ItemQuality.Common, nil, true)
+    local quality = C_Item.GetItemQualityByID(itemID) or Enum.ItemQuality.Common
+    local r, g, b = C_Item.GetItemQualityColor(quality)
+    setGlow(r, g, b)
   end
 
   function icon:SetRecipe(recipe)
@@ -293,7 +295,7 @@ function Widgets.itemIcon(parent, size)
       self.itemID, self.spellID = nil, recipe.spellID
       self.texture:SetTexture(C_Spell.GetSpellTexture(recipe.spellID))
       self.count:SetText("")
-      self.IconBorder:Hide()
+      setGlow()
     end
   end
   return icon

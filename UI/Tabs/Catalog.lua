@@ -78,14 +78,14 @@ local function createCrafterLine(row, index)
   line.level:SetWidth(115)
   line.seen = Widgets.text(line, "whiteSmall")
   line.seen:SetPoint("LEFT", 300, 0)
-  line.order = Widgets.button(line, L.ORDER, 100, ns.notAvailable)
+  line.order = Widgets.button(line, L.ORDER, 80, ns.notAvailable)
   line.order:SetPoint("RIGHT")
   return line
 end
 
 local function createRecipeRow(row)
   Widgets.expandableBackground(row, ROW_HEIGHT)
-  row.icon = Widgets.itemIcon(row, 31)
+  row.icon = Widgets.itemIcon(row, 31, true)
   row.icon:SetPoint("TOPLEFT", 6, -6)
 
   row.arrow = Widgets.expandArrow(row, function() toggleRow(row) end)
@@ -174,7 +174,7 @@ function Tab.create(parent)
   end)
   onlineOnly:SetPoint("TOPRIGHT", -(onlineOnly.Text:GetStringWidth() + 18), -32)
 
-  widgets.sort = Widgets.dropdown(parent, 112, {
+  widgets.sort = Widgets.dropdown(parent, 100, {
     prefix = L.SORT_PREFIX,
     values = function()
       return {
@@ -190,7 +190,7 @@ function Tab.create(parent)
   })
   widgets.sort:SetPoint("RIGHT", onlineOnly, "LEFT", -12, 0)
 
-  local group = Widgets.groupDropdown(parent, 135, filters, ns.Window.refresh)
+  local group = Widgets.groupDropdown(parent, 115, filters, ns.Window.refresh)
   group:SetPoint("RIGHT", widgets.sort, "LEFT", -10, 0)
 
   widgets.search = Widgets.searchBox(parent, function(text)
