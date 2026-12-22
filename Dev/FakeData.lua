@@ -55,7 +55,7 @@ addItem(COOKING, 20452, 20424, 1, 3713, 1)
 addItem(COOKING, 13928, 13755, 1, 3713, 1)
 addItem(FIRST_AID, 14530, 14047, 2)
 
--- Prix en cuivre. L'orbe de piété (12811) n'en a pas, pour montrer un coût inconnu.
+-- Prix en cuivre. L'orbe de piété (12811) n'en a pas, pour montrer un coût incomplet.
 local prices = {
   [8846] = 45 * SILVER, [13423] = 60 * SILVER, [13468] = 21 * GOLD, [8925] = 25 * SILVER,
   [13463] = 55 * SILVER, [13467] = 70 * SILVER, [13465] = 50 * SILVER, [13466] = 35 * SILVER,

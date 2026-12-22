@@ -7,16 +7,26 @@ ns.Catalog = Catalog
 -- Herboristerie, minage, dépeçage et pêche
 ns.GATHERING = { [182] = true, [186] = true, [393] = true, [356] = true }
 
--- Coût des composants en cuivre, ou nil si un prix manque ou si les composants sont inconnus.
+local MAX_PRICE_AGE = 21 -- jours
+
+-- Prix d'un composant : le moins cher entre le marchand et l'Hôtel des ventes, ou nil.
+-- age : jours depuis que l'objet a été vu à l'Hôtel des ventes. Trop ancien, son prix ne veut plus rien dire.
+function Catalog.unitPrice(vendor, auction, age)
+  if not age or age > MAX_PRICE_AGE then auction = nil end
+  if vendor and auction then return math.min(vendor, auction) end
+  return vendor or auction
+end
+
+-- Coût des composants en cuivre, ou nil si aucun prix n'est connu.
+-- Deuxième résultat : vrai s'il manque des prix, le coût est alors un minimum.
 function Catalog.cost(reagents, prices)
-  if #reagents == 0 then return nil end
-  local total = 0
+  local total, missing = 0, 0
   for _, reagent in ipairs(reagents) do
     local price = prices[reagent.itemID]
-    if not price then return nil end
-    total = total + price * reagent.quantity
+    if price then total = total + price * reagent.quantity else missing = missing + 1 end
   end
-  return total
+  if missing == #reagents then return nil, false end
+  return math.ceil(total), missing > 0 -- un marchand vend parfois par lot : 2,5 cuivres l'unité
 end
 
 function Catalog.inGroup(member, group)
@@ -63,14 +73,19 @@ local SORT_VALUES = {
   crafters = function(row) return #row.crafters end,
 }
 
--- Une valeur inconnue (prix absent) reste en fin de liste, quel que soit le sens.
+-- Coûts complets, puis partiels, puis inconnus
+local function costRank(row)
+  return row.cost and (row.isPartial and 2 or 1) or 3
+end
+
+-- Un coût partiel ou inconnu reste en fin de liste, quel que soit le sens.
 local function sortRows(rows, sortBy, descending)
   local getValue = SORT_VALUES[sortBy]
   table.sort(rows, function(a, b)
+    if sortBy == "cost" and costRank(a) ~= costRank(b) then return costRank(a) < costRank(b) end
     if getValue then
       local valueA, valueB = getValue(a), getValue(b)
       if valueA ~= valueB then
-        if valueA == nil or valueB == nil then return valueB == nil end
         if descending then return valueA > valueB end
         return valueA < valueB
       end
@@ -102,8 +117,8 @@ function Catalog.build(data, filters, getName)
       local row = {
         recipeID = recipeID, recipe = recipe, crafters = list, online = online,
         name = name, sortName = ns.Text.normalize(name),
-        cost = Catalog.cost(recipe.reagents, data.prices),
       }
+      row.cost, row.isPartial = Catalog.cost(recipe.reagents, data.prices)
       if (online > 0 or not filters.onlineOnly) and (not search or matches(row, search)) then
         local rows = result[recipe.skillLine] or {}
         result[recipe.skillLine] = rows

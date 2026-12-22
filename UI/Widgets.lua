@@ -95,8 +95,9 @@ end
 
 -- Date des prix de l'Hôtel des ventes, pour le pied de la fenêtre
 function Widgets.priceDate()
-  if not ns.data.pricesAt then return L.PRICE_NONE end
-  return ns.Text.priceScan(L, date("*t", ns.data.pricesAt))
+  if not next(ns.data.prices) then return L.PRICE_NONE end
+  if not ns.data.pricesAt then return L.PRICE_NO_DATE end
+  return ns.Text.priceDate(L, date("*t", ns.data.pricesAt))
 end
 
 function Widgets.money(copper)
@@ -311,10 +312,18 @@ function Widgets.itemIcon(parent, size, glow)
   return icon
 end
 
--- Rangée d'icônes de composants, de gauche à droite.
+-- Rangée d'icônes de composants, de gauche à droite. Un « ? » marque un prix inconnu,
+-- sauf si aucun prix n'est disponible : il serait alors partout.
 function Widgets.reagentRow(parent, size, maximum)
   local row = { icons = {} }
-  for i = 1, maximum do row.icons[i] = Widgets.itemIcon(parent, size) end
+  for i = 1, maximum do
+    local icon = Widgets.itemIcon(parent, size)
+    icon.unknown = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    icon.unknown:SetPoint("TOPLEFT", 1, 0)
+    icon.unknown:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    icon.unknown:SetText(L.UNKNOWN_MARK)
+    row.icons[i] = icon
+  end
 
   function row:SetPoint(...)
     self.icons[1]:SetPoint(...)
@@ -325,7 +334,10 @@ function Widgets.reagentRow(parent, size, maximum)
     for i, icon in ipairs(self.icons) do
       local reagent = reagents[i]
       icon:SetShown(reagent ~= nil)
-      if reagent then icon:SetItem(reagent.itemID, reagent.quantity) end
+      if reagent then
+        icon:SetItem(reagent.itemID, reagent.quantity)
+        icon.unknown:SetShown(next(ns.data.prices) ~= nil and not ns.data.prices[reagent.itemID])
+      end
     end
   end
   return row

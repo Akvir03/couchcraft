@@ -61,6 +61,11 @@ end
 ---------------------------------------------------------------------------
 -- Commandes passées
 ---------------------------------------------------------------------------
+local function costText(cost, isPartial)
+  local money = Widgets.money(cost)
+  return isPartial and L.AT_LEAST_PRICE:format(money) or money
+end
+
 local function createPlacedRow(row)
   createOrderInfo(row, 34, MISSING_LEFT - 8)
   row.check = Widgets.checkbox(row, "", function(checked)
@@ -84,8 +89,7 @@ local function updatePlacedRow(row, order)
   row.selected:SetShown(order.checked and true or false)
   row.missingTitle:SetText(nothing and L.ORDER_NOTHING_MISSING or L.ORDER_MISSING)
   row.missing:SetReagents(order.missing)
-  row.cost:SetText(nothing and L.UNKNOWN_PRICE
-    or Widgets.money(ns.Catalog.cost(order.missing, ns.data.prices)))
+  row.cost:SetText(costText(ns.Catalog.cost(order.missing, ns.data.prices)))
 end
 
 ---------------------------------------------------------------------------
@@ -175,18 +179,20 @@ function Tab.refresh()
   widgets.placed:SetRows(ns.data.placedOrders)
   widgets.received:SetRows(ns.data.receivedOrders)
 
-  local checked, total = 0, 0
+  local checked, total, isPartial = 0, 0, false
   for _, order in ipairs(ns.data.placedOrders) do
     if order.checked then
       checked = checked + 1
-      total = total + (ns.Catalog.cost(order.missing, ns.data.prices) or 0)
+      local cost, isIncomplete = ns.Catalog.cost(order.missing, ns.data.prices)
+      total = total + (cost or 0)
+      isPartial = isPartial or isIncomplete or (not cost and #order.missing > 0)
     end
   end
   if checked == 0 then
     widgets.summary:SetText(L.ORDERS_CHECKED_NONE)
   else
     widgets.summary:SetText((checked > 1 and L.ORDERS_CHECKED_MANY or L.ORDERS_CHECKED_ONE)
-      :format(checked, GetMoneyString(total)))
+      :format(checked, costText(total, isPartial)))
   end
   widgets.send:SetEnabled(checked > 0)
   ns.Window.setFooter(Widgets.priceDate(), L.ORDERS_FOOTER)

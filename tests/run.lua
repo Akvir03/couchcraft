@@ -5,7 +5,7 @@ package.path = "tests/support/?.lua;" .. package.path
 local SPECS = {
   "signature", "profile", "merge", "store", "digest", "protocol", "outbox", "pieces", "sharing", "sync", "links", "simulation", "livedata",
   "debug", "roster", "recipebook", "transport",
-  "scanner", "external", "locales",
+  "scanner", "external", "prices", "locales",
 }
 
 local passed, failures = 0, {}

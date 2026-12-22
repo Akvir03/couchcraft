@@ -48,8 +48,9 @@ local function buildRecipes(db)
 end
 
 -- roster : groupes et membres donnés par le jeu, comme Roster.view()
--- Les prix et les commandes sont vides : ils viendront avec leurs étapes.
-function LiveData.build(db, me, roster)
+-- prices : { [itemID] = cuivre }, et pricesAt leur date ; jamais enregistrés avec les données
+-- Les commandes sont vides : elles viendront avec leur étape.
+function LiveData.build(db, me, roster, prices, pricesAt)
   local members = {}
   for name in pairs(db.characters) do members[#members + 1] = buildMember(db, name, me, roster) end
   for name, member in pairs(roster.members) do
@@ -66,6 +67,7 @@ function LiveData.build(db, me, roster)
   end)
   return {
     members = members, recipes = buildRecipes(db),
-    groups = roster.groups, lastSync = db.lastSync, prices = {}, placedOrders = {}, receivedOrders = {},
+    groups = roster.groups, lastSync = db.lastSync, prices = prices or {}, pricesAt = pricesAt,
+    placedOrders = {}, receivedOrders = {},
   }
 end

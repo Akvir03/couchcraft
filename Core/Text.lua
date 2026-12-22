@@ -42,6 +42,6 @@ function Text.ago(L, now, timestamp)
 end
 
 -- parts : résultat de date("*t", timestamp)
-function Text.priceScan(L, parts)
-  return L.PRICE_SCAN:format(parts.day, L.MONTHS[parts.month], parts.hour, parts.min)
+function Text.priceDate(L, parts)
+  return L.PRICE_DATE:format(parts.day, L.MONTHS[parts.month], parts.hour, parts.min)
 end

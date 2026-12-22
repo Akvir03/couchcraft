@@ -12,12 +12,12 @@ function ns.print(text)
 end
 
 function ns.loadData()
-  if not demo then ns.data = ns.LiveData.build(ns.db, ns.me, ns.Roster.view()) end
+  if demo then return end
+  ns.data = ns.LiveData.build(ns.db, ns.me, ns.Roster.view(), ns.AuctionPrices.read(), ns.AuctionPrices.updatedAt())
 end
 
--- À appeler seulement après un vrai changement des données enregistrées ou des membres.
-function ns.dataChanged()
-  ns.Sync.checkMine()
+-- Met l'interface à jour, une seule fois même si plusieurs changements se suivent.
+function ns.refreshSoon()
   if refreshPlanned then return end
   refreshPlanned = true
   C_Timer.After(REFRESH_DELAY, function()
@@ -26,6 +26,12 @@ function ns.dataChanged()
     ns.loadData()
     ns.Window.refresh()
   end)
+end
+
+-- À appeler seulement après un vrai changement des données enregistrées ou des membres.
+function ns.dataChanged()
+  ns.Sync.checkMine()
+  ns.refreshSoon()
 end
 
 function ns.isDemo()
@@ -52,6 +58,7 @@ end
 function handlers.PLAYER_LOGIN()
   ns.me = playerName()
   ns.ExternalBook.start()
+  ns.AuctionPrices.start()
   ns.loadData()
   ns.Sync.start()
   ns.Roster.start()

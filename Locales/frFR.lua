@@ -75,8 +75,12 @@ ns.L = {
   UNKNOWN_PRICE = "—",
   SEPARATOR = " ·  ", -- deux espaces : la police fine du jeu colle le point au mot suivant
   CHAT_SEPARATOR = " · ",
-  PRICE_NONE = "Prix HdV : pas encore disponibles",
-  PRICE_SCAN = "Prix HdV : scan Auctionator du %d %s à %02d:%02d",
+  UNKNOWN_MARK = "?",
+  AT_LEAST = "au moins",
+  AT_LEAST_PRICE = "au moins %s",
+  PRICE_NONE = "Prix HdV : aucun prix dans Auctionator",
+  PRICE_NO_DATE = "Prix HdV : date inconnue",
+  PRICE_DATE = "Prix HdV : mis à jour le %d %s à %02d:%02d",
   MONTHS = { "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc." },
 
   -- Catalogue
