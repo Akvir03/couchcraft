@@ -168,9 +168,9 @@ local function giveUp(text)
   refresh()
 end
 
--- Appelle onReady dès que isReady répond vrai. Abandonne si c'est trop long, avec le message failure s'il
--- y en a un, ou si la boîte s'est fermée.
-local function waitFor(isReady, onReady, failure)
+-- Appelle onReady dès que isReady répond vrai. Abandonne si la boîte s'est fermée ou si c'est trop long, avec
+-- le texte renvoyé par describeFailure s'il y en a un.
+local function waitFor(isReady, onReady, describeFailure)
   local current, tries = job, 0
   local function check()
     if job ~= current then return end
@@ -180,7 +180,7 @@ local function waitFor(isReady, onReady, failure)
     end
     tries = tries + 1
     if tries > WAIT_TRIES then
-      giveUp(failure or L.MAIL_PREPARE_FAILED)
+      giveUp(describeFailure and describeFailure() or L.MAIL_PREPARE_FAILED)
     else
       C_Timer.After(WAIT_STEP, check)
     end
@@ -211,7 +211,9 @@ local function separateParts(picks, free, onDone)
   end, function()
     part.bag, part.slot, part.isPart = target.bag, target.slot, false
     separateParts(picks, free, onDone)
-  end, L.MAIL_SPLIT_FAILED:format(Mailbox.describe({ { itemID = part.itemID, quantity = part.count } })))
+  end, function()
+    return L.MAIL_SPLIT_FAILED:format(Mailbox.describe({ { itemID = part.itemID, quantity = part.count } }))
+  end)
 end
 
 local function attach(picks)
@@ -232,9 +234,26 @@ local function fill(row, items)
   refresh()
 end
 
+-- Le jeu verrouille une pile pendant qu'il la déplace, et la laisse parfois verrouillée ensuite.
+-- Renvoie le premier objet dont les piles libres ne suffisent pas, alors que d'autres sont verrouillées.
+local function findLocked(row)
+  local usable, total = {}, {}
+  for _, stack in ipairs((readBags())) do
+    total[stack.itemID] = (total[stack.itemID] or 0) + stack.count
+    if not stack.isLocked then usable[stack.itemID] = (usable[stack.itemID] or 0) + stack.count end
+  end
+  for _, item in ipairs(row.items) do
+    if (usable[item.itemID] or 0) < math.min(item.quantity, total[item.itemID] or 0) then return item.itemID end
+  end
+end
+
 local function choosePieces(row)
   local stacks, free = readBags()
-  local picks, needsSlot = Parcels.pick(stacks, row.items, #free)
+  local usable = {}
+  for _, stack in ipairs(stacks) do
+    if not stack.isLocked then usable[#usable + 1] = stack end
+  end
+  local picks, needsSlot = Parcels.pick(usable, row.items, #free)
   if #picks == 0 then
     giveUp(needsSlot and L.MAIL_NEEDS_SLOT or L.MAIL_PREPARE_FAILED)
     return
@@ -270,14 +289,13 @@ function Mailbox.prepare(id)
   MailFrameTab_OnClick(nil, SEND_TAB)
   emptyMail()
   refresh()
+  local locked
   waitFor(function()
-    for _, stack in ipairs((readBags())) do
-      for _, item in ipairs(row.items) do
-        if stack.isLocked and stack.itemID == item.itemID then return false end
-      end
-    end
-    return true
-  end, function() choosePieces(row) end)
+    locked = findLocked(row)
+    return not locked
+  end, function() choosePieces(row) end, function()
+    return L.MAIL_STACK_LOCKED:format(ns.Items.name(locked))
+  end)
 end
 
 -- "preparing", "prepared" ou nil
