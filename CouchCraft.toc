@@ -36,6 +36,7 @@ Core/Links.lua
 Core/OrderLog.lua
 Core/Orders.lua
 Core/OrderList.lua
+Core/Parcels.lua
 Core/Sha256.lua
 Core/TestMode.lua
 Core/SyncEngine.lua
@@ -49,6 +50,7 @@ Game/RecipeBook.lua
 Game/ExternalBook.lua
 Game/AuctionPrices.lua
 Game/OrderBook.lua
+Game/Mailbox.lua
 Game/Scanner.lua
 Game/Roster.lua
 Game/Sync.lua

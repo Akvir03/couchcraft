@@ -382,6 +382,17 @@ ns.L = {
   TEST_NONE_components = "Aucun composant attendu : accepte d'abord une commande de Test – Client.",
   TEST_NONE_partial = "Aucun composant à envoyer : accepte d'abord une commande de Test – Client.",
   TEST_NONE_expire = "Aucune demande ouverte à faire expirer.",
+
+  -- Courrier préparé
+  MAIL_BODY_reagents = "Composants pour ma commande de %s : %s.",
+  MAIL_BODY_delivery = "Voici ta commande : %s.",
+  MAIL_BODY_COMPLETE = " Il ne manque plus rien !",
+  MAIL_BODY_REST = " Le reste suivra : %s.",
+  MAIL_SENT = "Envoyé à %s et noté dans le suivi : %s.",
+  MAIL_SENT_TEST = "Envoi simulé à %s, rien n'est parti : %s.",
+  MAIL_RECEIVED = "Reçu et noté dans le suivi de %s : %s.",
+  MAIL_NEEDS_SLOT = "Libère une case dans tes sacs : il en faut une pour séparer une pile et joindre la quantité exacte.",
+  MAIL_PREPARE_FAILED = "Le courrier n'a pas pu être préparé. Réessaie dans un instant.",
 }
 
 -- Une clé oubliée s'affiche telle quelle au lieu de provoquer une erreur.

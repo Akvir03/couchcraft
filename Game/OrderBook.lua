@@ -19,7 +19,7 @@ function OrderBook.describe(order)
 end
 
 -- Pour relire les données après un changement. La synchro n'a rien à savoir d'une commande de test.
-local function changed(isTest)
+function OrderBook.changed(isTest)
   if isTest then ns.refreshSoon() else ns.dataChanged() end
 end
 
@@ -43,7 +43,7 @@ function OrderBook.place(fields)
   else
     ns.print((isTest and L.ORDER_RESULT_openTest or L.ORDER_RESULT_open):format(item))
   end
-  changed(isTest)
+  OrderBook.changed(isTest)
   return true
 end
 
@@ -65,7 +65,7 @@ function OrderBook.claim(id)
   else
     ns.print(L.ORDER_RESULT_gone)
   end
-  changed(isTest)
+  OrderBook.changed(isTest)
   return done
 end
 
@@ -73,7 +73,7 @@ function OrderBook.setStatus(id, status)
   local isTest = ns.TestMode.isTestOrder(ns.db, id)
   local book = isTest and ns.TestMode or ns.Orders
   book.setStatus(ns.db, id, status, GetServerTime())
-  changed(isTest)
+  OrderBook.changed(isTest)
 end
 
 function OrderBook.setChecked(id, checked)

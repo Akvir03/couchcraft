@@ -15,6 +15,7 @@ local DEFAULT_OPTIONS = {
   shareCommunities = {},
   notifyChat = true,
   notifySound = true,
+  mailDelivered = true, -- marquer livrée après l'envoi d'une livraison (panneau du courrier)
   cleanupDays = 60,
   removeLeft = true,
   noExternal = false,
