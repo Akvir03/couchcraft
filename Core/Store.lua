@@ -94,6 +94,7 @@ function Store.prepare(saved, now)
   end
   for _, uid in ipairs(oldLinks) do db.linkRequests[uid] = nil end
   ns.Orders.clean(db, now)
+  if db.test ~= nil then ns.TestMode.prepare(db, now) end
 
   local expired = {}
   for name, trace in pairs(db.forgotten) do

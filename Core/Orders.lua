@@ -117,6 +117,17 @@ function Orders.addParcel(order, kind, who, to, items, now)
   settle(order)
 end
 
+-- Total des courriers envoyés ou reçus par ce joueur : { [itemID] = quantité }
+function Orders.parcels(order, kind, who)
+  local total = {}
+  for _, entry in ipairs(order.log) do
+    if entry.kind == kind and entry.who == who then
+      for _, item in ipairs(entry.items) do total[item[1]] = (total[item[1]] or 0) + item[2] end
+    end
+  end
+  return total
+end
+
 -- Statut à cette date. L'expiration se déduit de la date : rien n'est écrit, rien n'a à circuler.
 function Orders.statusAt(order, now)
   if order.status == "open" and now >= order.createdAt + OPEN_LIFETIME then return "expired" end
@@ -158,7 +169,7 @@ local function isSameOrder(a, b)
   return a.open == true or a.to == b.to
 end
 
-local function copyOrder(order)
+function Orders.copy(order)
   local result = {
     to = order.to, claimedAt = order.claimedAt, status = order.status,
     updatedAt = order.updatedAt, signature = order.signature, log = Log.copy(order.log),
@@ -369,7 +380,7 @@ function Orders.absorb(db, id, order, now)
   end
   if current.signature == order.signature or not isSameOrder(current, order) then return false, false end
   local isNewer = ns.Merge.isNewer(order, current)
-  local merged = copyOrder(current)
+  local merged = Orders.copy(current)
   merged.log = Log.union(current.log, order.log)
   settle(merged)
   if merged.signature == current.signature then
@@ -389,7 +400,7 @@ end
 ---------------------------------------------------------------------------
 -- Copie d'une commande reçue, réduite aux champs connus. Renvoie nil si elle est invalide.
 local function copyValid(id, received, now)
-  return Orders.check(id, received, now) and copyOrder(received) or nil
+  return Orders.check(id, received, now) and Orders.copy(received) or nil
 end
 
 -- characters : la sorte « fiches ». Une commande va seulement là où vont la fiche du client et

@@ -82,8 +82,8 @@ local function compareOrders(a, b)
 end
 
 -- Commandes de tous mes personnages : passées, puis reçues
-local function buildOrders(db, now, countItem)
-  local lists, stock = { client = {}, crafter = {} }, {}
+local function addOrders(lists, db, now, countItem)
+  local placed, stock = {}, {}
   for id, order in pairs(db.orders) do
     local role = ns.Orders.role(db, order)
     if role and ns.Orders.check(id, order, now) then
@@ -92,16 +92,23 @@ local function buildOrders(db, now, countItem)
       list[#list + 1] = {
         id = id, recipeID = order.recipeID, quantity = order.quantity, note = order.note,
         player = role == "client" and order.to or order.from, reagents = PROVIDERS[role][order.matsBy],
-        status = order.status, createdAt = order.createdAt,
+        status = ns.Orders.statusAt(order, now), createdAt = order.createdAt,
         canPrepare = canPrepare, checked = canPrepare and state ~= nil and state.checked == true,
       }
+      if role == "client" then placed[#placed + 1] = list[#list] end
     end
   end
-  table.sort(lists.client, compareOrders)
-  table.sort(lists.crafter, compareOrders)
-  for _, order in ipairs(lists.client) do
+  table.sort(placed, compareOrders)
+  for _, order in ipairs(placed) do
     order.missing = missingReagents(db.orders[order.id], db.recipes[order.recipeID], stock, countItem)
   end
+end
+
+local function buildOrders(db, now, countItem)
+  local lists = { client = {}, crafter = {} }
+  for _, source in ipairs(ns.TestMode.sources(db)) do addOrders(lists, source, now, countItem) end
+  table.sort(lists.client, compareOrders)
+  table.sort(lists.crafter, compareOrders)
   return lists.client, lists.crafter
 end
 
@@ -118,6 +125,9 @@ function LiveData.build(db, me, roster, prices, pricesAt, now, countItem)
         lastSeen = member.lastSeen, groups = member.groups,
       }
     end
+  end
+  if ns.TestMode.isActive(db) then
+    for _, member in ipairs(ns.TestMode.members(db, roster.groups)) do members[#members + 1] = member end
   end
   table.sort(members, function(a, b)
     if a.online ~= b.online then return a.online end
