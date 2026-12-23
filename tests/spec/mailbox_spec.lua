@@ -108,6 +108,22 @@ describe("Boîte aux lettres", function()
         fields()[3])
     end)
 
+    it("si le jeu ne sépare pas la pile, dit quoi faire à la main, puis joint la pile séparée", function()
+      local id = arrive(ANA, ME, "accepted", "crafted")
+      mail.refuseSplit = true
+      mail.put(3, TITANS, 5)
+      prepare(id)
+      assert.is_nil(ns.Mailbox.state(id))
+      assert.is_false(ns.Mailbox.isBusy())
+      assert.same({ "", "", "" }, fields())
+      assert.is_true(said("prends 2 × Flacon"))
+      mail.put(3, TITANS, 3)
+      mail.put(4, TITANS, 2)
+      prepare(id)
+      assert.equals("prepared", ns.Mailbox.state(id))
+      assert.same({ { TITANS, 2 } }, attached())
+    end)
+
     it("sans case vide, joint les piles entières et prévient", function()
       local id = arrive(ME, ANA, "accepted")
       mail.sizes[0] = 2

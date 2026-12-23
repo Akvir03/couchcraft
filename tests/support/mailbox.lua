@@ -10,7 +10,7 @@ return function(game)
     inbox = {},     -- { sender, subject, returned, items = { [emplacement] = { itemID, count } } }…
     sent = {},      -- courriers partis : { to, subject, body, items }
     calls = {}, tab = 1,
-    failNextTake = false, refuseSend = false, ignoreAttach = false,
+    failNextTake = false, refuseSend = false, ignoreAttach = false, refuseSplit = false,
   }
   local cursor
   BACKPACK_CONTAINER, NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS, ATTACHMENTS_MAX_RECEIVE = 0, 4, 5, 16
@@ -62,7 +62,7 @@ return function(game)
     end,
     SplitContainerItem = function(bag, slot, count)
       local stack = at(bag, slot)
-      if cursor or not stack or stack.isLocked then return end
+      if cursor or not stack or stack.isLocked or mail.refuseSplit then return end
       cursor, stack.isLocked = { bag = bag, slot = slot, count = count }, true
     end,
   }

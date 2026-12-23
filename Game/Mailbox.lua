@@ -168,8 +168,9 @@ local function giveUp(text)
   refresh()
 end
 
--- Appelle onReady dès que isReady répond vrai. Abandonne si c'est trop long ou si la boîte s'est fermée.
-local function waitFor(isReady, onReady)
+-- Appelle onReady dès que isReady répond vrai. Abandonne si c'est trop long, avec le message failure s'il
+-- y en a un, ou si la boîte s'est fermée.
+local function waitFor(isReady, onReady, failure)
   local current, tries = job, 0
   local function check()
     if job ~= current then return end
@@ -179,7 +180,7 @@ local function waitFor(isReady, onReady)
     end
     tries = tries + 1
     if tries > WAIT_TRIES then
-      giveUp(L.MAIL_PREPARE_FAILED)
+      giveUp(failure or L.MAIL_PREPARE_FAILED)
     else
       C_Timer.After(WAIT_STEP, check)
     end
@@ -210,7 +211,7 @@ local function separateParts(picks, free, onDone)
   end, function()
     part.bag, part.slot, part.isPart = target.bag, target.slot, false
     separateParts(picks, free, onDone)
-  end)
+  end, L.MAIL_SPLIT_FAILED:format(Mailbox.describe({ { itemID = part.itemID, quantity = part.count } })))
 end
 
 local function attach(picks)

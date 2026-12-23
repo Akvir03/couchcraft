@@ -409,6 +409,7 @@ ns.L = {
   MAIL_MARK_DELIVERED = "Après l'envoi d'une livraison, marquer la commande livrée",
   MAIL_FOOTER_TITLE = "Après chaque envoi",
   MAIL_FOOTER = "CouchCraft inscrit dans le suivi de la commande ce qui est parti (qui, à qui, quoi, quand). Quand le destinataire récupère le courrier, la réception s'ajoute aussi au suivi. Un courrier écrit à la main n'y est pas noté.",
+  MAIL_SPLIT_FAILED = "Le jeu n'a pas séparé la pile. Fais-le à la main : Maj-clic sur la pile, prends %s, pose-les dans une case vide, puis clique de nouveau sur Préparer.",
   MAIL_PREPARE_FAILED = "Le courrier n'a pas pu être préparé. Réessaie dans un instant.",
 }
 
