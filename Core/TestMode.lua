@@ -148,11 +148,14 @@ end
 -- sont enregistrés, dans db.test.
 function TestMode.view(db)
   local characters = {}
-  local function add(name) characters[name] = { guild = GROUP, communities = {} } end
+  local function add(name)
+    local profile = db.characters[name]
+    characters[name] = { guild = GROUP, communities = {}, professions = profile and profile.professions }
+  end
   for name in pairs(db.mine) do add(name) end
   for _, character in ipairs(CHARACTERS) do add(character.name) end
   return {
-    mine = db.mine, characters = characters, recipes = db.recipes,
+    isTest = true, mine = db.mine, characters = characters, recipes = db.recipes,
     orders = db.test.orders, ownOrders = {}, orderStates = db.test.states,
   }
 end
@@ -190,8 +193,18 @@ end
 -- Mêmes paramètres et mêmes résultats que Orders.place et Orders.setStatus
 function TestMode.place(db, fields, now, random)
   local id, reason = Orders.place(TestMode.view(db), fields, now, random)
-  if id then TestMode.note(db, now, "new", { who = fields.from, to = fields.to }, fields) end
+  if id then TestMode.note(db, now, fields.to and "new" or "open", { who = fields.from, to = fields.to }, fields) end
   return id, reason
+end
+
+-- me : personnage connecté, qui passe avant mes autres personnages. Renvoie vrai si la demande est prise.
+function TestMode.claim(db, id, me, now)
+  local view = TestMode.view(db)
+  local order = view.orders[id]
+  local who = order and Orders.findCandidate(view, order, me)
+  if not who or not Orders.claim(view, id, who, now) then return false end
+  TestMode.note(db, now, "accepted", { who = who }, order)
+  return true
 end
 
 function TestMode.setStatus(db, id, status, now)
@@ -255,26 +268,37 @@ local function isClientShown(run)
   return not run.db.test.hidden[CLIENT]
 end
 
--- Une recette de mon personnage si possible, avec des composants. Renvoie nil si ce PC n'en connaît aucune.
-local function chooseRecipe(run)
-  local mine, all = {}, {}
-  local profile = run.db.characters[run.me]
-  for _, profession in pairs(profile and profile.professions or {}) do
-    for _, recipeID in ipairs(profession.recipes or {}) do
-      if run.db.recipes[recipeID] and #run.db.recipes[recipeID].reagents > 0 then mine[#mine + 1] = recipeID end
+-- Une recette avec des composants : de mon personnage si possible, sinon d'un autre des miens, sinon
+-- (sauf si onlyMine) une de celles que ce PC connaît. Renvoie nil s'il n'y en a pas.
+local function chooseRecipe(run, onlyMine)
+  local known = {}
+  for name in pairs(run.db.mine) do
+    local profile = run.db.characters[name]
+    for _, profession in pairs(profile and profile.professions or {}) do
+      for _, recipeID in ipairs(profession.recipes or {}) do
+        known[recipeID] = known[recipeID] == run.me and run.me or name
+      end
     end
   end
+  local byMe, byOthers, all = {}, {}, {}
   for _, recipeID in ipairs(recipesOf(run.db)) do
-    if #run.db.recipes[recipeID].reagents > 0 then all[#all + 1] = recipeID end
+    if #run.db.recipes[recipeID].reagents > 0 then
+      all[#all + 1] = recipeID
+      if known[recipeID] == run.me then
+        byMe[#byMe + 1] = recipeID
+      elseif known[recipeID] then
+        byOthers[#byOthers + 1] = recipeID
+      end
+    end
   end
-  table.sort(mine)
-  local list = #mine > 0 and mine or all
+  local list = #byMe > 0 and byMe or #byOthers > 0 and byOthers or onlyMine and {} or all
   return list[1] and list[run.random(1, #list)]
 end
 
--- Commande du client fictif. to absent : demande ouverte. Renvoie l'identifiant et la commande, ou nil.
+-- Commande du client fictif. to absent : demande ouverte, pour une recette que je connais, sinon je ne
+-- la verrais pas. Renvoie l'identifiant et la commande, ou nil.
 local function receiveOrder(run, to, createdAt)
-  local recipeID = chooseRecipe(run)
+  local recipeID = chooseRecipe(run, to == nil)
   if not recipeID then
     TestMode.note(run.db, run.now, "noRecipe")
     return nil
@@ -421,7 +445,9 @@ function actions.race(run)
   if not id then return nil end
   rival = findCrafter(run, order.recipeID)
 
-  if order.status == "open" then Orders.claim(run.source, id, run.me, run.now) end
+  if order.status == "open" then
+    Orders.claim(run.source, id, Orders.findCandidate(run.source, order, run.me) or run.me, run.now)
+  end
   local mine = order.to
   local other = Orders.copy(order)
   other.log = { other.log[1] } -- pour lui, la demande est encore ouverte

@@ -44,7 +44,7 @@ describe("Mode test", function()
 
   before_each(function()
     ns = load("Core/Text.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Core/Links.lua",
-      "Core/OrderLog.lua", "Core/Orders.lua", "Core/Sha256.lua", "Core/TestMode.lua", "Core/Catalog.lua", "Core/LiveData.lua")
+      "Core/OrderLog.lua", "Core/Orders.lua", "Core/Sha256.lua", "Core/OrderList.lua", "Core/TestMode.lua", "Core/Catalog.lua", "Core/LiveData.lua")
     TestMode, now, seed = ns.TestMode, NOW, 7
     TestMode.ROUNDS = 3
     db = ns.Store.prepare(nil, NOW)
@@ -189,17 +189,17 @@ describe("Mode test", function()
       local function build() return ns.LiveData.build(db, ME, { groups = {}, members = {} }, {}, nil, now, function() return 0 end) end
       local data = build()
       assert.equals(4, #data.members)
-      assert.equals(1, #data.receivedOrders)
-      assert.equals(CLIENT, data.receivedOrders[1].player)
-      assert.equals(1, #data.placedOrders)
-      assert.equals(60, data.placedOrders[1].missing[1].quantity)
+      assert.equals(2, #data.orders)
+      assert.equals(CLIENT, data.orders[1].from)
+      assert.is_true(data.orders[1].isTest)
+      assert.equals(ALCHEMIST, data.orders[2].to)
+      assert.equals(60, data.orders[2].missing[1].quantity)
       TestMode.setActive(db, false)
       data = build()
       assert.equals(1, #data.members)
-      assert.same({}, data.receivedOrders)
-      assert.same({}, data.placedOrders)
+      assert.same({}, data.orders)
       TestMode.setActive(db, true)
-      assert.equals(1, #build().receivedOrders)
+      assert.equals(2, #build().orders)
     end)
 
     it("retrouve les données d'une commande par son numéro", function()
@@ -231,6 +231,26 @@ describe("Mode test", function()
         if order.from == CLIENT then TestMode.setStatus(db, testId, "accepted", now) end
       end
       assert.same({ t = now, key = "accepted", who = ME, recipeID = FLASK, quantity = received.quantity }, last())
+    end)
+
+    it("garde ici ma demande ouverte et la note comme telle", function()
+      local id = TestMode.place(db, { from = ME, recipeID = BAR, quantity = 3, matsBy = "client" }, now, random)
+      assert.equals("open", db.test.orders[id].status)
+      assert.same({}, db.orders)
+      assert.same({ t = now, key = "open", who = ME, recipeID = BAR, quantity = 3 }, last())
+    end)
+
+    it("me laisse prendre une demande, avec celui de mes personnages qui connaît la recette", function()
+      local ALT = "Moi Deux"
+      db.mine[ALT] = { scans = {} }
+      ns.Store.saveCharacter(db, ALT, ns.Profile.new("MAGE"), NOW)
+      simulate("open")
+      local order, id = only()
+      assert.is_true(TestMode.claim(db, id, ALT, now))
+      assert.equals(ME, db.test.orders[id].to)
+      assert.same({ t = now, key = "accepted", who = ME, recipeID = FLASK, quantity = order.quantity }, last())
+      assert.is_false(TestMode.claim(db, id, ME, now)) -- déjà prise : rien à noter
+      assert.equals(2, #db.test.journal)
     end)
 
     it("refuse de passer une commande impossible, sans la noter", function()
@@ -350,6 +370,25 @@ describe("Mode test", function()
         assert.is_false(simulate("expire"))
       end)
 
+      it("une demande ouverte seulement pour une recette que je connais", function()
+        ns.Store.saveRecipe(db, 1, { itemID = 9, skillLineID = 171, reagents = { { itemID = HERB, quantity = 1 } } }, "frFR", "Autre")
+        for _ = 1, 20 do simulate("open") end
+        for _, order in pairs(db.test.orders) do assert.equals(FLASK, order.recipeID) end
+        local ALT = "Moi Deux"
+        db.mine[ALT] = { scans = {} }
+        ns.Store.saveCharacter(db, ALT, ns.Profile.new("MAGE"), NOW)
+        TestMode.clear(db)
+        now = now + 10
+        assert.is_true(TestMode.simulate(db, "open", ALT, now, random)) -- mon autre personnage la connaît
+        assert.equals(FLASK, only().recipeID)
+        db.characters[ME].professions = {}
+        for _, action in ipairs({ "open", "race" }) do
+          TestMode.clear(db)
+          assert.is_false(simulate(action))
+          assert.same({ t = now, key = "noRecipe" }, last())
+        end
+      end)
+
       it("l'expiration de ma demande avant celle du client fictif", function()
         local mine = place(nil)
         simulate("open")
@@ -363,7 +402,7 @@ describe("Mode test", function()
         local order, id = only()
         assert.equals(ALCHEMIST, order.to)
         assert.equals(3, #order.log) -- ma prise reste dans le suivi
-        assert.is_nil(ns.Orders.role(source(), order))
+        assert.equals("late", ns.Orders.relation(source(), order, now))
         assert.is_true(ns.Orders.check(id, order, now))
         assert.equals("race", last().key)
         assert.equals(ALCHEMIST, last().who)

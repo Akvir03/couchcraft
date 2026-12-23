@@ -131,7 +131,7 @@ describe("Commande", function()
     end
 
     it("change selon le rôle du crafteur", function()
-      assert.same({ new = { "accepted", "declined" }, accepted = { "crafted" }, crafted = { "delivered" },
+      assert.same({ new = { "accepted", "declined" }, accepted = { "crafted", "declined" }, crafted = { "delivered" },
         delivered = {}, declined = {}, cancelled = {} }, allowed(ANA, ME))
     end)
 
@@ -216,7 +216,7 @@ describe("Commande", function()
   describe("à annoncer", function()
     local function news()
       local list = {}
-      for _, entry in ipairs(ns.Orders.news(db, NOW + 60)) do list[#list + 1] = entry.role .. " " .. entry.order.status end
+      for _, entry in ipairs(ns.Orders.news(db, NOW + 60)) do list[#list + 1] = entry.role .. " " .. entry.status end
       table.sort(list)
       return list
     end
@@ -249,10 +249,131 @@ describe("Commande", function()
 
     it("une seule fois, puis de nouveau au changement suivant", function()
       local id, order = arrive(ME, ANA, "accepted")
-      ns.Orders.markTold(db, id)
+      ns.Orders.markTold(db, id, NOW)
       assert.same({}, news())
       ns.Orders.change(order, "crafted", NOW + 9)
       assert.same({ "client crafted" }, news())
+    end)
+  end)
+
+  describe("demande ouverte", function()
+    local CID = "Cid Trois"
+
+    local function learn(name, recipeID)
+      local profile = db.characters[name]
+      ns.Profile.setLevels(profile, { { skillLine = 171, name = "Alchimie", level = 300, maxLevel = 300 } }, {}, NOW)
+      ns.Profile.setRecipes(profile, 171, { recipeID })
+    end
+    local function request(from)
+      local id, order = ns.Orders.new({ from = from, recipeID = TITANS, quantity = 1, matsBy = "client" }, NOW, always(1000))
+      db.orders[id] = order
+      return id, order
+    end
+    -- La prise d'un autre crafteur, qui arrive par la synchro
+    local function takenBy(name, id, at)
+      local copyOfOrder = ns.Orders.copy(db.orders[id])
+      copyOfOrder.log = { copyOfOrder.log[1] }
+      ns.Orders.change(copyOfOrder, "accepted", at, name)
+      ns.Orders.absorb(db, id, copyOfOrder, NOW + 60)
+    end
+    local function news(now)
+      local list = {}
+      for _, entry in ipairs(ns.Orders.news(db, now or NOW + 60)) do list[#list + 1] = entry.role .. " " .. entry.status end
+      return list
+    end
+
+    before_each(function() addCharacter(CID, GUILD) end)
+
+    it("est refusée sans aucun groupe coché, avec une raison à elle", function()
+      addCharacter(ME, nil)
+      local id, reason = ns.Orders.place(db, { from = ME, recipeID = TITANS, quantity = 1, matsBy = "client" }, NOW, always(1))
+      assert.is_nil(id)
+      assert.equals("noGroup", reason)
+    end)
+
+    it("se propose à mon personnage qui connaît la recette, le connecté d'abord", function()
+      local id, order = request(ANA)
+      assert.is_nil(ns.Orders.findCandidate(db, order, ME))
+      assert.is_nil(ns.Orders.relation(db, order, NOW))
+      learn(ALT, TITANS)
+      assert.equals(ALT, ns.Orders.findCandidate(db, order, ME))
+      assert.equals("candidate", ns.Orders.relation(db, order, NOW))
+      learn(ME, TITANS)
+      assert.equals(ME, ns.Orders.findCandidate(db, order, ME))
+      assert.equals(ALT, ns.Orders.findCandidate(db, order, ALT))
+      learn(ME, 999)
+      learn(ALT, 999)
+      assert.is_nil(ns.Orders.findCandidate(db, order, ME))
+      assert.is_true(id ~= nil)
+    end)
+
+    it("ne se propose pas à un personnage sans groupe en commun avec le client", function()
+      learn(ME, TITANS)
+      local _, order = request(BO) -- Bo n'est que dans la communauté
+      assert.is_nil(ns.Orders.relation(db, order, NOW))
+    end)
+
+    it("ne se propose pas à celui qui l'a faite, ni une fois expirée ou prise par un autre", function()
+      learn(ME, TITANS)
+      learn(ALT, TITANS)
+      local _, mine = request(ME)
+      assert.equals("client", ns.Orders.relation(db, mine, NOW))
+      local id, order = request(ANA)
+      assert.is_nil(ns.Orders.relation(db, order, NOW + 7 * DAY))
+      takenBy(CID, id, NOW + 10)
+      assert.is_nil(ns.Orders.relation(db, db.orders[id], NOW + 60))
+    end)
+
+    it("s'annonce une seule fois à qui peut la prendre", function()
+      learn(ALT, TITANS)
+      local id = request(ANA)
+      assert.same({ "candidate open" }, news())
+      ns.Orders.markTold(db, id, NOW + 60)
+      assert.same({}, news())
+    end)
+
+    it("prise juste avant par un autre, elle me le dit une seule fois, quoi qu'il en fasse ensuite", function()
+      learn(ME, TITANS)
+      local id = request(ANA)
+      assert.is_true(ns.Orders.claim(db, id, ME, NOW + 20))
+      assert.same({}, news())
+      takenBy(CID, id, NOW + 19)
+      assert.equals(CID, db.orders[id].to)
+      assert.equals("late", ns.Orders.relation(db, db.orders[id], NOW + 60))
+      assert.same({ "late accepted" }, news())
+      ns.Orders.markTold(db, id, NOW + 60)
+      ns.Orders.change(db.orders[id], "crafted", NOW + 70)
+      assert.same({}, news(NOW + 80))
+    end)
+
+    it("prévient le client quand elle expire, une seule fois", function()
+      local id = ns.Orders.place(db, { from = ME, recipeID = TITANS, quantity = 1, matsBy = "client" }, NOW, always(1))
+      assert.same({}, news(NOW + 7 * DAY - 1))
+      assert.same({ "client expired" }, news(NOW + 7 * DAY))
+      ns.Orders.markTold(db, id, NOW + 7 * DAY)
+      assert.same({}, news(NOW + 8 * DAY))
+    end)
+
+    it("abandonnée par son crafteur, elle est refusée chez le client", function()
+      learn(ME, TITANS)
+      local id = request(ANA)
+      ns.Orders.claim(db, id, ME, NOW + 5)
+      assert.is_true(ns.Orders.setStatus(db, id, "declined", NOW + 6))
+      assert.equals("declined", db.orders[id].status)
+      assert.equals(ME, db.orders[id].to)
+      assert.is_true(ns.Orders.check(id, db.orders[id], NOW + 60))
+    end)
+  end)
+
+  describe("entre mes personnages", function()
+    it("me laisse les deux rôles, sans rien annoncer ni me laisser refuser", function()
+      local id = place({ to = ALT })
+      local order = db.ownOrders[id]
+      assert.equals("own", ns.Orders.relation(db, order, NOW))
+      assert.same({ "accepted", "cancelled" }, ns.Orders.actions(order, "own"))
+      ns.Orders.setStatus(db, id, "accepted", NOW + 1)
+      assert.same({ "crafted", "cancelled" }, ns.Orders.actions(order, "own"))
+      assert.same({}, ns.Orders.news(db, NOW + 60))
     end)
   end)
 end)
@@ -262,11 +383,11 @@ describe("Liste de courses", function()
   local HERB, VIAL, LOTUS = 501, 502, 503
   local function sold(itemID) return itemID == VIAL end
 
-  it("réunit les composants des commandes cochées, et d'elles seules", function()
+  it("réunit les composants des commandes données", function()
     local auction, vendor = list({
-      { checked = true, missing = { { itemID = HERB, quantity = 30 }, { itemID = LOTUS, quantity = 1 } } },
-      { checked = false, missing = { { itemID = HERB, quantity = 500 } } },
-      { checked = true, missing = { { itemID = HERB, quantity = 12 } } },
+      { missing = { { itemID = HERB, quantity = 30 }, { itemID = LOTUS, quantity = 1 } } },
+      { missing = {} },
+      { missing = { { itemID = HERB, quantity = 12 } } },
     }, sold)
     assert.same({ { itemID = HERB, quantity = 42 }, { itemID = LOTUS, quantity = 1 } }, auction)
     assert.same({}, vendor)
@@ -274,8 +395,8 @@ describe("Liste de courses", function()
 
   it("met à part ce qui s'achète chez un marchand", function()
     local auction, vendor = list({
-      { checked = true, missing = { { itemID = VIAL, quantity = 5 }, { itemID = HERB, quantity = 1 } } },
-      { checked = true, missing = { { itemID = VIAL, quantity = 2 } } },
+      { missing = { { itemID = VIAL, quantity = 5 }, { itemID = HERB, quantity = 1 } } },
+      { missing = { { itemID = VIAL, quantity = 2 } } },
     }, sold)
     assert.same({ { itemID = HERB, quantity = 1 } }, auction)
     assert.same({ { itemID = VIAL, quantity = 7 } }, vendor)

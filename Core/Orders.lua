@@ -26,19 +26,21 @@ local BOOKS = { "orders", "ownOrders" }
 
 local PROVIDERS = { client = true, crafter = true, discuss = true }
 
--- Ce que chacun peut faire, selon le statut
+-- Ce que chacun peut faire, selon le statut. Une demande ouverte se prend avec Orders.claim.
 local ACTIONS = {
   client = { new = { "cancelled" }, open = { "cancelled" }, accepted = { "cancelled" }, crafted = { "delivered" } },
-  crafter = { new = { "accepted", "declined" }, accepted = { "crafted" }, crafted = { "delivered" } },
+  crafter = { new = { "accepted", "declined" }, accepted = { "crafted", "declined" }, crafted = { "delivered" } },
+  own = { new = { "accepted", "cancelled" }, accepted = { "crafted", "cancelled" }, crafted = { "delivered" } },
 }
 local FINISHED = { delivered = true, declined = true, cancelled = true, expired = true }
 -- Celui qui donne un statut, quand il n'y a pas de doute
 local AUTHORS = { accepted = "to", declined = "to", crafted = "to", cancelled = "from" }
 
--- Changements annoncés à chacun
+-- Changements annoncés à chacun. Une prise trop tardive (late) s'annonce toujours, une seule fois.
 local NEWS = {
-  client = { accepted = true, declined = true, crafted = true, delivered = true },
+  client = { accepted = true, declined = true, crafted = true, delivered = true, expired = true },
   crafter = { new = true },
+  candidate = { open = true },
 }
 
 function Orders.isFinished(order)
@@ -128,10 +130,13 @@ function Orders.parcels(order, kind, who)
   return total
 end
 
+function Orders.expiresAt(order)
+  return order.createdAt + OPEN_LIFETIME
+end
+
 -- Statut à cette date. L'expiration se déduit de la date : rien n'est écrit, rien n'a à circuler.
 function Orders.statusAt(order, now)
-  if order.status == "open" and now >= order.createdAt + OPEN_LIFETIME then return "expired" end
-  return order.status
+  return order.status == "open" and now >= Orders.expiresAt(order) and "expired" or order.status
 end
 
 local function isId(id, order)
@@ -154,7 +159,7 @@ function Orders.check(id, order, now)
     return false
   end
   local status, since, lifetime = Orders.statusAt(order, now), order.updatedAt, LIFETIME
-  if status == "expired" then since = order.createdAt + OPEN_LIFETIME end
+  if status == "expired" then since = Orders.expiresAt(order) end
   if FINISHED[status] then lifetime = FINISHED_LIFETIME end
   return now - since <= lifetime and isId(id, order) and order.signature == Orders.sign(order)
 end
@@ -196,8 +201,8 @@ function Orders.find(db, id)
 end
 
 -- Ce qui est annoncé au joueur : le statut, et le crafteur d'une demande ouverte. Pas les courriers.
-local function newsKey(order)
-  return order.status .. "@" .. (order.to or "")
+local function newsKey(order, status)
+  return status .. "@" .. (order.to or "")
 end
 
 local function isMine(db, name)
@@ -209,7 +214,7 @@ function Orders.role(db, order)
   return isMine(db, order.from) and "client" or isMine(db, order.to) and "crafter" or nil
 end
 
--- Statuts que je peux donner à cette commande
+-- Statuts que je peux donner à cette commande. role : client, crafter ou own (mes deux personnages)
 function Orders.actions(order, role)
   return ACTIONS[role] and ACTIONS[role][order.status] or {}
 end
@@ -227,20 +232,65 @@ local function haveCommonGroup(db, from, to)
   return false
 end
 
+local function knows(profile, recipeID)
+  for _, profession in pairs(profile and profile.professions or {}) do
+    for _, known in ipairs(profession.recipes or {}) do
+      if known == recipeID then return true end
+    end
+  end
+  return false
+end
+
+-- Celui de mes personnages qui peut prendre cette demande : le connecté (me) s'il le peut, sinon le
+-- premier par ordre alphabétique. nil si aucun.
+function Orders.findCandidate(db, order, me)
+  local best
+  for name in pairs(db.mine) do
+    if knows(db.characters[name], order.recipeID) and haveCommonGroup(db, order.from, name) then
+      if name == me then return name end
+      if not best or name < best then best = name end
+    end
+  end
+  return best
+end
+
+-- Un de mes personnages a pris cette demande, mais un autre crafteur l'a eue.
+local function hasClaimed(db, order)
+  for _, entry in ipairs(order.log) do
+    if entry.status == "accepted" and isMine(db, entry.who) then return true end
+  end
+  return false
+end
+
+-- Ce que cette commande est pour moi, ou nil si je n'ai pas à la voir :
+--   client, crafter   comme Orders.role
+--   own               entre deux de mes personnages
+--   candidate         demande ouverte qu'un de mes personnages peut prendre
+--   late              demande que j'ai prise trop tard
+function Orders.relation(db, order, now)
+  local role = Orders.role(db, order)
+  if role then return isMine(db, order.from) and isMine(db, order.to) and "own" or role end
+  if not order.open then return nil end
+  if hasClaimed(db, order) then return "late" end
+  return Orders.statusAt(order, now) == "open" and Orders.findCandidate(db, order) and "candidate" or nil
+end
+
 -- Cette version vient de ce PC : à annoncer aux autres.
 local function wroteHere(db, id, order)
   stateOf(db, id).written = version(order)
 end
 
--- Renvoie l'identifiant, ou nil et la raison : invalid ou notShared.
+-- Renvoie l'identifiant, ou nil et la raison : invalid, notShared, ou noGroup pour une demande ouverte.
 function Orders.place(db, fields, now, random)
   local id, order = Orders.new(fields, now, random)
   if not Orders.check(id, order, now) or not isMine(db, order.from) then return nil, "invalid" end
   local isOwn = isMine(db, order.to)
-  if not isOwn and not haveCommonGroup(db, order.from, order.to) then return nil, "notShared" end
+  if not isOwn and not haveCommonGroup(db, order.from, order.to) then
+    return nil, order.to and "notShared" or "noGroup"
+  end
   db[isOwn and "ownOrders" or "orders"][id] = order
   wroteHere(db, id, order)
-  Orders.markTold(db, id)
+  Orders.markTold(db, id, now)
   return id
 end
 
@@ -248,7 +298,7 @@ end
 local function act(db, id, order, status, now, who)
   Orders.change(order, status, now, who)
   wroteHere(db, id, order)
-  Orders.markTold(db, id)
+  Orders.markTold(db, id, now)
   return true
 end
 
@@ -256,9 +306,10 @@ end
 function Orders.setStatus(db, id, status, now)
   local order = Orders.find(db, id)
   if not order or Orders.statusAt(order, now) ~= order.status then return false end
-  for _, side in ipairs({ { "crafter", order.to }, { "client", order.from } }) do
-    for _, allowed in ipairs(isMine(db, side[2]) and Orders.actions(order, side[1]) or {}) do
-      if allowed == status then return act(db, id, order, status, now, side[2]) end
+  local role = Orders.relation(db, order, now)
+  for _, allowed in ipairs(Orders.actions(order, role)) do
+    if allowed == status then
+      return act(db, id, order, status, now, order[AUTHORS[status]] or role == "client" and order.from or order.to)
     end
   end
   return false
@@ -297,7 +348,7 @@ function Orders.upgrade(db)
         order.log = Log.addStatus(order.log, order.status, order[AUTHORS[order.status]], order.updatedAt)
       end
       settle(order)
-      state.told = state.told == signature and newsKey(order) or nil
+      state.told = state.told == signature and newsKey(order, order.status) or nil
       state.written = state.written == written and version(order) or nil
     end
   end
@@ -319,12 +370,12 @@ function Orders.clean(db, now)
   for _, id in ipairs(orphans) do db.orderStates[id] = nil end
 end
 
--- Composants manquants des commandes cochées, réunis par objet : { itemID, quantity }…
--- list : commandes passées de LiveData. Renvoie ce qui s'achète à l'Hôtel des ventes, puis chez un marchand.
+-- Composants manquants de ces commandes, réunis par objet : { itemID, quantity }…
+-- list : commandes de OrderList. Renvoie ce qui s'achète à l'Hôtel des ventes, puis chez un marchand.
 function Orders.shoppingList(list, isSoldByVendor)
   local auction, vendor, byItem = {}, {}, {}
   for _, order in ipairs(list) do
-    for _, reagent in ipairs(order.checked and order.missing or {}) do
+    for _, reagent in ipairs(order.missing) do
       local entry = byItem[reagent.itemID]
       if entry then
         entry.quantity = entry.quantity + reagent.quantity
@@ -342,14 +393,20 @@ end
 ---------------------------------------------------------------------------
 -- Annonces au joueur
 ---------------------------------------------------------------------------
--- Changements pas encore annoncés : { id, order, role }…, du plus ancien au plus récent
+local function toldKey(db, order, now)
+  if Orders.relation(db, order, now) == "late" then return "late" end
+  return newsKey(order, Orders.statusAt(order, now))
+end
+
+-- Changements pas encore annoncés : { id, order, role, status }…, du plus ancien au plus récent
+-- role : voir Orders.relation
 function Orders.news(db, now)
   local list = {}
   for id, order in pairs(db.orders) do
-    local role, state = Orders.role(db, order), db.orderStates[id]
-    if role and NEWS[role][order.status] and not (state and state.told == newsKey(order))
-      and Orders.check(id, order, now) then
-      list[#list + 1] = { id = id, order = order, role = role }
+    local role, status, state = Orders.relation(db, order, now), Orders.statusAt(order, now), db.orderStates[id]
+    if role and (role == "late" or NEWS[role] and NEWS[role][status])
+      and not (state and state.told == toldKey(db, order, now)) and Orders.check(id, order, now) then
+      list[#list + 1] = { id = id, order = order, role = role, status = status }
     end
   end
   table.sort(list, function(a, b)
@@ -363,8 +420,8 @@ function Orders.setChecked(db, id, checked)
   stateOf(db, id).checked = checked or nil
 end
 
-function Orders.markTold(db, id)
-  stateOf(db, id).told = newsKey(Orders.find(db, id))
+function Orders.markTold(db, id, now)
+  stateOf(db, id).told = toldKey(db, Orders.find(db, id), now)
 end
 
 ---------------------------------------------------------------------------
