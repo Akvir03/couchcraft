@@ -22,7 +22,7 @@ local function buildMember(db, name, me, roster)
   local profile, record = db.characters[name], db.mine[name]
   local presence, known = db.presence[name], roster.members[name]
   local member = {
-    name = name, class = profile.class, mine = record ~= nil,
+    name = name, class = profile.class, mine = record ~= nil, isMe = name == me,
     online = name == me or (known ~= nil and known.online == true),
     lastSeen = presence and presence.seen or record and record.lastSeen or known and known.lastSeen,
     groups = groupsOf(profile, roster.groups), professions = {},
@@ -47,69 +47,13 @@ local function buildRecipes(db)
   return recipes
 end
 
--- Qui fournit les composants, vu par le client et par le crafteur
-local PROVIDERS = {
-  client = { client = "ME", crafter = "CRAFTER", discuss = "DISCUSS" },
-  crafter = { client = "CLIENT", crafter = "ME", discuss = "DISCUSS" },
-}
-
--- Rien à acheter si le crafteur fournit les composants, ou si l'objet est déjà fabriqué.
-local function needsReagents(order)
-  return order.matsBy ~= "crafter" and (order.status == "new" or order.status == "accepted")
-end
-
--- Composants à acheter pour une commande. stock est entamé au passage : ce qui sert
--- à une commande ne compte plus pour les suivantes.
-local function missingReagents(order, recipe, stock, countItem)
-  local missing = {}
-  if not recipe or not needsReagents(order) then return missing end
-  for _, reagent in ipairs(recipe.reagents) do
-    local itemID, needed = reagent.itemID, reagent.quantity * order.quantity
-    stock[itemID] = stock[itemID] or countItem(itemID)
-    local used = math.min(stock[itemID], needed)
-    stock[itemID] = stock[itemID] - used
-    if needed > used then missing[#missing + 1] = { itemID = itemID, quantity = needed - used } end
+-- Commandes à montrer : les vraies, et celles de test si le mode est activé
+local function buildOrders(db, me, now, countItem)
+  local rows = {}
+  for _, source in ipairs(ns.TestMode.sources(db)) do
+    for _, row in ipairs(ns.OrderList.build(source, me, now, countItem)) do rows[#rows + 1] = row end
   end
-  return missing
-end
-
--- En cours d'abord, puis la plus récente
-local function compareOrders(a, b)
-  local finishedA, finishedB = ns.Orders.isFinished(a), ns.Orders.isFinished(b)
-  if finishedA ~= finishedB then return finishedB end
-  if a.createdAt ~= b.createdAt then return a.createdAt > b.createdAt end
-  return a.id < b.id
-end
-
--- Commandes de tous mes personnages : passées, puis reçues
-local function addOrders(lists, db, now, countItem)
-  local placed, stock = {}, {}
-  for id, order in pairs(db.orders) do
-    local role = ns.Orders.role(db, order)
-    if role and ns.Orders.check(id, order, now) then
-      local list, state = lists[role], db.orderStates[id]
-      local canPrepare = role == "client" and needsReagents(order)
-      list[#list + 1] = {
-        id = id, recipeID = order.recipeID, quantity = order.quantity, note = order.note,
-        player = role == "client" and order.to or order.from, reagents = PROVIDERS[role][order.matsBy],
-        status = ns.Orders.statusAt(order, now), createdAt = order.createdAt,
-        canPrepare = canPrepare, checked = canPrepare and state ~= nil and state.checked == true,
-      }
-      if role == "client" then placed[#placed + 1] = list[#list] end
-    end
-  end
-  table.sort(placed, compareOrders)
-  for _, order in ipairs(placed) do
-    order.missing = missingReagents(db.orders[order.id], db.recipes[order.recipeID], stock, countItem)
-  end
-end
-
-local function buildOrders(db, now, countItem)
-  local lists = { client = {}, crafter = {} }
-  for _, source in ipairs(ns.TestMode.sources(db)) do addOrders(lists, source, now, countItem) end
-  table.sort(lists.client, compareOrders)
-  table.sort(lists.crafter, compareOrders)
-  return lists.client, lists.crafter
+  return ns.OrderList.sort(rows)
 end
 
 -- roster : groupes et membres donnés par le jeu, comme Roster.view()
@@ -133,10 +77,9 @@ function LiveData.build(db, me, roster, prices, pricesAt, now, countItem)
     if a.online ~= b.online then return a.online end
     return ns.Text.normalize(a.name) < ns.Text.normalize(b.name)
   end)
-  local placed, received = buildOrders(db, now, countItem)
   return {
     members = members, recipes = buildRecipes(db),
     groups = roster.groups, lastSync = db.lastSync, prices = prices or {}, pricesAt = pricesAt,
-    placedOrders = placed, receivedOrders = received,
+    orders = buildOrders(db, me, now, countItem),
   }
 end
