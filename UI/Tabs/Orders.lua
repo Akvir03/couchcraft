@@ -44,7 +44,7 @@ end
 
 local function setStatus(order, status)
   if ns.isDemo() then
-    ns.notAvailable()
+    ns.refuseInDemo()
     return
   end
   if order.role == "candidate" then
@@ -64,7 +64,7 @@ end
 -- wanted(order) : commandes dont les composants vont dans la liste de courses
 local function sendToAuctionator(wanted)
   if ns.isDemo() then
-    ns.notAvailable()
+    ns.refuseInDemo()
     return
   end
   ns.loadData() -- mes sacs ont pu changer

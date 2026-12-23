@@ -38,7 +38,7 @@ end
 local function confirm()
   if quantity() == 0 then return end
   if ns.isDemo() then
-    ns.notAvailable()
+    ns.refuseInDemo()
   elseif not ns.OrderBook.place({
     to = current.member and current.member.name, recipeID = current.recipeID, quantity = quantity(),
     matsBy = matsBy, note = window.note:GetText(),

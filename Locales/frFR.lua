@@ -4,7 +4,6 @@ local _, ns = ...
 ns.L = {
   ADDON_NAME = "CouchCraft",
   LOADING = "Chargement…",
-  NOT_AVAILABLE = "Cette fonction n'est pas encore disponible.",
 
   -- Commandes de discussion
   HELP_TOGGLE = "/couch : ouvrir ou fermer la fenêtre",
@@ -14,6 +13,7 @@ ns.L = {
   HELP_LINK = "/couch lier CODE : lier mes personnages avec un code de liaison",
   HELP_DEMO = "/couch demo : afficher ou quitter les données fictives",
   DEMO_ON = "Données fictives affichées. Refais /couch demo pour revenir à tes métiers.",
+  DEMO_ACTION = "Ce bouton ne fait rien sur les données fictives. Refais /couch demo pour revenir à tes vraies données.",
   DEMO_OFF = "Tes vraies données sont affichées.",
   DEBUG_FORMAT = "Format %d",
   DEBUG_CHARACTER = "%s : signature %s, modifiée le %s",

@@ -5,9 +5,9 @@ local L, Theme = ns.L, ns.Theme
 local Widgets = {}
 ns.Widgets = Widgets
 
--- Action d'un bouton dont la fonction arrive dans une prochaine étape.
-function ns.notAvailable()
-  ns.print(L.NOT_AVAILABLE)
+-- Réponse d'un bouton qui ne peut rien faire sur les données fictives de /couch demo
+function ns.refuseInDemo()
+  ns.print(L.DEMO_ACTION)
 end
 
 local GOLD = Theme.GOLD
@@ -85,7 +85,7 @@ end
 
 -- Ouvre la discussion avec ce joueur : il reste à écrire le message.
 function Widgets.whisper(name)
-  if ns.isDemo() then ns.notAvailable() else ChatFrameUtil.SendTell(name) end
+  if ns.isDemo() then ns.refuseInDemo() else ChatFrameUtil.SendTell(name) end
 end
 
 -- Un texte coupé se lit en entier au survol. text : le texte d'un cadre ou d'une ligne
