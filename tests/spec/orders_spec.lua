@@ -8,6 +8,13 @@ local TITANS = 13510
 
 local function always(value) return function() return value end end
 
+local function copy(value)
+  if type(value) ~= "table" then return value end
+  local result = {}
+  for key, item in pairs(value) do result[key] = copy(item) end
+  return result
+end
+
 describe("Commande", function()
   local ns, db
 
@@ -35,7 +42,7 @@ describe("Commande", function()
 
   before_each(function()
     ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua", "Core/Links.lua",
-      "Core/Orders.lua")
+      "Core/OrderLog.lua", "Core/Orders.lua")
     db = ns.Store.prepare(nil, NOW)
     db.mine[ME], db.mine[ALT] = { scans = {} }, { scans = {} }
     addCharacter(ME, GUILD)
@@ -54,6 +61,7 @@ describe("Commande", function()
       assert.same({
         from = ME, to = ANA, recipeID = TITANS, quantity = 5, note = "Pour vendredi", matsBy = "client",
         status = "new", createdAt = NOW, updatedAt = NOW,
+        log = { { t = NOW, who = ME, kind = "status", status = "new" } },
       }, order)
     end)
 
@@ -66,8 +74,7 @@ describe("Commande", function()
       assert.same({}, db.orders)
     end)
 
-    it("est refusée si le crafteur est un de mes personnages", function()
-      assert.is_nil((place({ to = ALT })))
+    it("est refusée si le crafteur est le client", function()
       assert.is_nil((place({ to = ME })))
     end)
 
@@ -251,7 +258,7 @@ describe("Commande", function()
 end)
 
 describe("Liste de courses", function()
-  local list = load("Core/Orders.lua").Orders.shoppingList
+  local list = load("Core/OrderLog.lua", "Core/Orders.lua").Orders.shoppingList
   local HERB, VIAL, LOTUS = 501, 502, 503
   local function sold(itemID) return itemID == VIAL end
 
@@ -422,7 +429,7 @@ describe("Voyage des commandes", function()
   end)
 
   it("ne gêne pas un joueur dont la version ne connaît pas les commandes", function()
-    network.players[DAN].engine.env.kinds.order = nil
+    network.players[DAN].engine.env.kinds.order2 = nil
     local id = place(ANA, BO)
     network.run(120)
     assert.equals("new", statusAt(BO, id))
@@ -453,6 +460,123 @@ describe("Voyage des commandes", function()
     assert.equals(0, network.orderTransfers)
   end)
 
+  it("garde les lignes que les deux joueurs écrivent en même temps", function()
+    local id = place(ANA, BO)
+    network.run(120)
+    setStatus(BO, id, "accepted")
+    network.run(120)
+    assert.is_true(ns.Orders.noteParcel(dbOf(ANA), id, "sent", { [501] = 30 }, now()))
+    check(ANA)
+    setStatus(BO, id, "crafted")
+    network.resetCounters()
+    network.run(400)
+    for _, name in ipairs({ ANA, BO, DAN }) do
+      assert.equals(4, #dbOf(name).orders[id].log)
+      assert.equals("crafted", statusAt(name, id))
+    end
+    -- Un message par changement, puis la version réunie, écrite par le client et le crafteur seulement.
+    assert.equals(4, network.sent.CHANGED)
+  end)
+
+  it("se complète quand les deux versions se rencontrent chez un autre joueur", function()
+    local id = place(ANA, BO)
+    network.run(120)
+    setStatus(BO, id, "accepted")
+    network.run(120)
+    network.disconnect(ANA)
+    setStatus(BO, id, "crafted")
+    network.run(120)
+    network.disconnect(BO)
+    -- Ana revient d'une partie où personne ne l'a entendue : sa version est plus récente, mais incomplète.
+    assert.is_true(ns.Orders.noteParcel(dbOf(ANA), id, "sent", { [501] = 30 }, now()))
+    network.connect(ANA)
+    network.run(300)
+    for _, name in ipairs({ ANA, DAN }) do
+      assert.equals(4, #dbOf(name).orders[id].log)
+      assert.equals("crafted", statusAt(name, id))
+    end
+  end)
+
+  describe("ouvertes", function()
+    local function open(from)
+      local id = ns.Orders.place(dbOf(from), { from = from, recipeID = TITANS, quantity = 2, matsBy = "client" }, now(), network.random)
+      check(from)
+      return id
+    end
+    local function claim(name, id)
+      assert.is_true(ns.Orders.claim(dbOf(name), id, name, now()))
+      check(name)
+    end
+
+    it("vont dans tous les groupes du client, et seulement là", function()
+      local id = open(BO)
+      network.run(120)
+      for _, name in ipairs({ ANA, DAN, CID }) do assert.equals("open", statusAt(name, id)) end
+      local guildOnly = open(ANA)
+      network.run(120)
+      assert.is_nil(statusAt(CID, guildOnly))
+      assert.same({}, network.leaks)
+    end)
+
+    it("une fois prises, tous les groupes du client le savent", function()
+      local id = open(BO)
+      network.run(120)
+      network.resetCounters()
+      claim(CID, id) -- Cid n'est que dans la communauté : c'est Bo qui prévient la guilde.
+      network.run(200)
+      for _, name in ipairs({ ANA, BO, DAN }) do
+        assert.equals("accepted", statusAt(name, id))
+        assert.equals(CID, dbOf(name).orders[id].to)
+      end
+      -- Bo ne renvoie rien dans la communauté : la prise en vient.
+      assert.equals(2, network.sent.CHANGED)
+      assert.same({}, network.leaks)
+    end)
+
+    it("prises par deux crafteurs, elles ont le même partout", function()
+      local id = open(BO)
+      network.run(120)
+      claim(DAN, id)
+      network.run(2)
+      claim(CID, id)
+      network.run(400)
+      for _, name in ipairs({ ANA, BO, CID, DAN }) do assert.equals(DAN, dbOf(name).orders[id].to) end
+      assert.same({}, network.leaks)
+    end)
+  end)
+
+  it("entre mes personnages, elle ne sort jamais", function()
+    -- Le cas le plus risqué : mon autre personnage est connu de la guilde, et j'ai aussi une vraie commande.
+    local alt = "Ana Bis"
+    network.addPlayer(alt, { GUILD })
+    network.connect(alt)
+    network.run(300)
+    dbOf(ANA).mine[alt] = { scans = {}, groups = { guild = GUILD, communities = {} } }
+    local real = place(ANA, BO)
+    network.run(300)
+    network.resetCounters()
+    local id = place(ANA, alt)
+    assert.is_true(dbOf(ANA).ownOrders[id] ~= nil)
+    assert.is_true(ns.Orders.setStatus(dbOf(ANA), id, "accepted", now()))
+    assert.is_true(ns.Orders.noteParcel(dbOf(ANA), id, "sent", { [501] = 3 }, now()))
+    check(ANA)
+    network.run(120)
+    network.disconnect(ANA)
+    network.connect(ANA)
+    network.run(300)
+    assert.equals(0, network.orderTransfers)
+    assert.is_nil(network.sent.CHANGED)
+    assert.is_nil(network.sent.OFFER)
+    for _, name in ipairs({ alt, BO, DAN }) do
+      assert.is_nil(statusAt(name, id))
+      assert.equals("new", statusAt(name, real))
+    end
+    local kind = network.players[ANA].engine.env.kinds.order2
+    assert.is_nil(kind.entries(GUILD)[id])
+    assert.is_nil(kind.get(id, GUILD))
+    assert.is_nil(kind.mine()[id])
+  end)
+
   it("terminée, elle disparaît partout sans revenir", function()
     local id = place(ANA, BO)
     network.run(120)
@@ -473,19 +597,19 @@ describe("Voyage des commandes", function()
     network.run(120)
     local engine = network.players[BO].engine
     local function send(change)
-      local order = {}
-      for key, value in pairs(dbOf(BO).orders[id]) do order[key] = value end
-      order.updatedAt = order.updatedAt + 5
+      local order = copy(dbOf(BO).orders[id])
+      ns.Orders.change(order, "accepted", now() + 5)
       change(order)
-      engine:receive(ns.Protocol.build("CHANGED", GUILD, { items = { order = { [id] = order } } }), DAN)
+      engine:receive(ns.Protocol.build("CHANGED", GUILD, { items = { order2 = { [id] = order } } }), DAN)
     end
-    send(function(order) order.status = "accepted" end) -- signature fausse
+    send(function(order) order.signature = "00000000" end)
     send(function(order) order.quantity = 900; order.signature = ns.Orders.sign(order) end)
     send(function(order) order.note = "|cffff0000x"; order.signature = ns.Orders.sign(order) end)
     assert.equals(2, dbOf(BO).orders[id].quantity)
     assert.equals("new", statusAt(BO, id))
-    send(function(order) order.status = "accepted"; order.signature = ns.Orders.sign(order); order.extra = 1 end)
+    send(function(order) order.extra, order.log[2].extra = 1, 1 end)
     assert.equals("accepted", statusAt(BO, id))
     assert.is_nil(dbOf(BO).orders[id].extra)
+    assert.is_nil(dbOf(BO).orders[id].log[2].extra)
   end)
 end)

@@ -14,7 +14,7 @@ describe("Store", function()
   end
 
   before_each(function()
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Orders.lua")
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/OrderLog.lua", "Core/Orders.lua")
     Store = ns.Store
     db = Store.prepare(nil, NOW)
   end)

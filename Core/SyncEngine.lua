@@ -14,6 +14,8 @@
 --   online(group)          noms des membres en ligne, sans moi
 --   post(target, key, build)  met un message en file ; target nil : toute la guilde
 --   kinds                  { character = { entries, get, receive, mine } }
+--                          receive(id, item, groupe) : vrai si gardé, puis vrai s'il faut répondre
+--                          isKnown(id, groupe), facultatif : vrai s'il est inutile de l'y annoncer
 --   onChange()             des données reçues ont été gardées
 --   onSynced()             mes données ont été comparées à celles d'un autre joueur
 local _, ns = ...
@@ -355,21 +357,24 @@ function receivers.WANT(self, message, sender, id)
 end
 
 local function receiveItems(self, message, id)
-  local total, kept = 0, 0
+  local total, kept, incomplete = 0, 0, {}
   for name, items in pairs(message.items) do
     local kind = self.env.kinds[name]
     for itemId, item in pairs(kind and items or {}) do
       total = total + 1
-      if kind.receive(itemId, item, id) then kept = kept + 1 end
+      local isKept, isIncomplete = kind.receive(itemId, item, id)
+      if isKept then kept = kept + 1 end
+      if isIncomplete then table.insert(sub(incomplete, name), itemId) end
     end
   end
   if kept > 0 then self.env.onChange() end
   self:checkMine() -- une ancienne version de ma fiche circule peut-être encore
-  return total, kept
+  return total, kept, incomplete
 end
 
 function receivers.DATA(self, message, sender, id)
-  local total, kept = receiveItems(self, message, id)
+  local total, kept, incomplete = receiveItems(self, message, id)
+  self:sendItems(sender, "CHANGED", id, incomplete)
   local state = self:state(id)
   local exchange = state.exchange
   if not exchange or exchange.partner ~= sender then return end
@@ -425,7 +430,10 @@ function Engine:announce()
     for name, set in pairs(pending) do
       ids[name] = {}
       for _, id in ipairs(sortedKeys(set)) do
-        if self.env.kinds[name].get(id, group.id) then ids[name][#ids[name] + 1] = id end
+        local kind = self.env.kinds[name]
+        if kind.get(id, group.id) and not (kind.isKnown and kind.isKnown(id, group.id)) then
+          ids[name][#ids[name] + 1] = id
+        end
       end
     end
     for _, target in ipairs(self:targets(group.id)) do self:sendItems(target, "CHANGED", group.id, ids) end

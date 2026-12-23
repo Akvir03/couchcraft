@@ -1,12 +1,17 @@
 -- Commandes entre joueurs, rangées par identifiant dans db.orders :
 --   from, to (client et crafteur), recipeID, quantity (nombre de fabrications), note, matsBy,
---   status, createdAt, updatedAt, signature
--- Elles circulent entre joueurs comme les fiches. db.orderStates reste sur ce PC :
---   told     signature déjà annoncée au joueur
+--   status, log (voir OrderLog.lua), createdAt, updatedAt, signature
+--   open = true     née d'une demande ouverte : to est absent tant que personne ne l'a prise
+--   claimedAt       heure de la prise d'une demande ouverte
+-- Elles circulent entre joueurs comme les fiches. Celles entre mes personnages sont dans
+-- db.ownOrders, que ni la synchro ni le relais ne lisent. db.orderStates reste aussi sur ce PC :
+--   told     statut déjà annoncé au joueur
 --   written  version écrite ici, donc à annoncer aux autres
 --   checked  cochée dans l'onglet Commandes
 -- Module pur, sans API du jeu.
 local _, ns = ...
+
+local Log = ns.OrderLog
 
 local Orders = {}
 ns.Orders = Orders
@@ -15,17 +20,20 @@ Orders.MAX_QUANTITY, Orders.MAX_NOTE = 999, 100
 
 local DAY = 86400
 local FINISHED_LIFETIME, LIFETIME = 14 * DAY, 60 * DAY -- depuis le dernier changement
+local OPEN_LIFETIME = 7 * DAY -- une demande ouverte sans preneur expire
 local MAX_CLOCK_GAP = 300 -- avance tolérée sur l'heure du serveur, en secondes
+local BOOKS = { "orders", "ownOrders" }
 
 local PROVIDERS = { client = true, crafter = true, discuss = true }
 
 -- Ce que chacun peut faire, selon le statut
 local ACTIONS = {
-  client = { new = { "cancelled" }, accepted = { "cancelled" }, crafted = { "delivered" } },
+  client = { new = { "cancelled" }, open = { "cancelled" }, accepted = { "cancelled" }, crafted = { "delivered" } },
   crafter = { new = { "accepted", "declined" }, accepted = { "crafted" }, crafted = { "delivered" } },
 }
-local STATUSES = { new = true, accepted = true, crafted = true, delivered = true, declined = true, cancelled = true }
-local FINISHED = { delivered = true, declined = true, cancelled = true }
+local FINISHED = { delivered = true, declined = true, cancelled = true, expired = true }
+-- Celui qui donne un statut, quand il n'y a pas de doute
+local AUTHORS = { accepted = "to", declined = "to", crafted = "to", cancelled = "from" }
 
 -- Changements annoncés à chacun
 local NEWS = {
@@ -68,28 +76,51 @@ function Orders.sign(order)
   return ns.Signature.hash(table.concat({
     tostring(order.from), tostring(order.to), tostring(order.recipeID), tostring(order.quantity),
     tostring(order.matsBy), tostring(order.status), tostring(order.createdAt), tostring(order.note),
+    tostring(order.open), tostring(order.claimedAt), Log.describe(order.log),
   }, "|"))
 end
 
--- fields : from, to, recipeID, quantity, matsBy, note. Renvoie l'identifiant et la commande.
+-- À appeler après chaque changement du suivi.
+local function settle(order)
+  order.status, order.to, order.claimedAt = Log.outcome(order)
+  order.signature = Orders.sign(order)
+end
+
+local function touch(order, now)
+  order.updatedAt = math.max(now, order.updatedAt + 1) -- sinon la version précédente pourrait l'emporter
+end
+
+-- fields : from, to (absent pour une demande ouverte), recipeID, quantity, matsBy, note.
+-- Renvoie l'identifiant et la commande.
 function Orders.new(fields, now, random)
+  local isOpen = fields.to == nil or nil
   local order = {
     from = fields.from, to = fields.to, recipeID = fields.recipeID, quantity = fields.quantity,
-    matsBy = fields.matsBy, note = Orders.cleanNote(fields.note),
-    status = "new", createdAt = now, updatedAt = now,
+    matsBy = fields.matsBy, note = Orders.cleanNote(fields.note), open = isOpen,
+    createdAt = now, updatedAt = now, log = Log.addStatus({}, isOpen and "open" or "new", fields.from, now),
   }
-  order.signature = Orders.sign(order)
+  settle(order)
   return ("%s:%d:%d"):format(tostring(order.from), now, random(1000, 9999)), order
 end
 
-function Orders.change(order, status, now)
-  order.status = status
-  order.updatedAt = math.max(now, order.updatedAt + 1) -- sinon la version précédente pourrait l'emporter
-  order.signature = Orders.sign(order)
+-- who : auteur du changement, à donner pour une prise ou une livraison
+function Orders.change(order, status, now, who)
+  order.log = Log.addStatus(order.log, status, who or order[AUTHORS[status]], now)
+  touch(order, now)
+  settle(order)
 end
 
-local function isWhole(number, low, high)
-  return type(number) == "number" and number >= low and number <= high and number % 1 == 0
+-- kind : "sent" ou "received" (to absent) ; items : { [itemID] = quantité }
+function Orders.addParcel(order, kind, who, to, items, now)
+  order.log = Log.addParcel(order.log, kind, who, to, items, now)
+  touch(order, now)
+  settle(order)
+end
+
+-- Statut à cette date. L'expiration se déduit de la date : rien n'est écrit, rien n'a à circuler.
+function Orders.statusAt(order, now)
+  if order.status == "open" and now >= order.createdAt + OPEN_LIFETIME then return "expired" end
+  return order.status
 end
 
 local function isId(id, order)
@@ -100,18 +131,40 @@ end
 
 -- Vrai si la commande a le bon format et n'est pas trop vieille.
 function Orders.check(id, order, now)
-  if type(order) ~= "table" or not ns.Profile.isName(order.from) or not ns.Profile.isName(order.to)
-    or order.from == order.to or not isWhole(order.recipeID, 1, 2 ^ 31)
-    or not isWhole(order.quantity, 1, Orders.MAX_QUANTITY) or not PROVIDERS[order.matsBy]
-    or not STATUSES[order.status] or order.note ~= Orders.cleanNote(order.note) then
+  if type(order) ~= "table" or not ns.Profile.isName(order.from) or order.open ~= nil and order.open ~= true
+    or not order.open and not ns.Profile.isName(order.to) or order.from == order.to
+    or not Log.isWhole(order.recipeID, 1, 2 ^ 31) or not Log.isWhole(order.quantity, 1, Orders.MAX_QUANTITY)
+    or not PROVIDERS[order.matsBy] or order.note ~= Orders.cleanNote(order.note) then
     return false
   end
-  if not isWhole(order.createdAt, 0, now + MAX_CLOCK_GAP)
-    or not isWhole(order.updatedAt, order.createdAt, now + MAX_CLOCK_GAP) then
+  local latest = now + MAX_CLOCK_GAP
+  if not Log.isWhole(order.createdAt, 0, latest) or not Log.isWhole(order.updatedAt, order.createdAt, latest)
+    or not Log.check(order, latest) then
     return false
   end
-  local lifetime = Orders.isFinished(order) and FINISHED_LIFETIME or LIFETIME
-  return now - order.updatedAt <= lifetime and isId(id, order) and order.signature == Orders.sign(order)
+  local status, since, lifetime = Orders.statusAt(order, now), order.updatedAt, LIFETIME
+  if status == "expired" then since = order.createdAt + OPEN_LIFETIME end
+  if FINISHED[status] then lifetime = FINISHED_LIFETIME end
+  return now - since <= lifetime and isId(id, order) and order.signature == Orders.sign(order)
+end
+
+local FIXED_FIELDS = { "from", "recipeID", "quantity", "note", "matsBy", "createdAt", "open" }
+
+-- Une demande ouverte change de crafteur, pas une commande normale.
+local function isSameOrder(a, b)
+  for _, field in ipairs(FIXED_FIELDS) do
+    if a[field] ~= b[field] then return false end
+  end
+  return a.open == true or a.to == b.to
+end
+
+local function copyOrder(order)
+  local result = {
+    to = order.to, claimedAt = order.claimedAt, status = order.status,
+    updatedAt = order.updatedAt, signature = order.signature, log = Log.copy(order.log),
+  }
+  for _, field in ipairs(FIXED_FIELDS) do result[field] = order[field] end
+  return result
 end
 
 ---------------------------------------------------------------------------
@@ -127,9 +180,22 @@ local function stateOf(db, id)
   return state
 end
 
+function Orders.find(db, id)
+  return db.orders[id] or db.ownOrders[id]
+end
+
+-- Ce qui est annoncé au joueur : le statut, et le crafteur d'une demande ouverte. Pas les courriers.
+local function newsKey(order)
+  return order.status .. "@" .. (order.to or "")
+end
+
+local function isMine(db, name)
+  return name ~= nil and db.mine[name] ~= nil
+end
+
 -- Mon rôle : "client", "crafter", ou nil si la commande ne me concerne pas.
 function Orders.role(db, order)
-  return db.mine[order.from] and "client" or db.mine[order.to] and "crafter" or nil
+  return isMine(db, order.from) and "client" or isMine(db, order.to) and "crafter" or nil
 end
 
 -- Statuts que je peux donner à cette commande
@@ -137,9 +203,12 @@ function Orders.actions(order, role)
   return ACTIONS[role] and ACTIONS[role][order.status] or {}
 end
 
+-- to absent : il suffit que le client partage un groupe.
 local function haveCommonGroup(db, from, to)
-  local client, crafter = db.characters[from], db.characters[to]
-  if not client or not crafter then return false end
+  local client, crafter = db.characters[from], to and db.characters[to]
+  if not client then return false end
+  if not to then return client.guild ~= nil or next(client.communities) ~= nil end
+  if not crafter then return false end
   if client.guild and ns.Store.belongs(crafter, client.guild) then return true end
   for clubId in pairs(client.communities) do
     if ns.Store.belongs(crafter, clubId) then return true end
@@ -147,45 +216,76 @@ local function haveCommonGroup(db, from, to)
   return false
 end
 
+-- Cette version vient de ce PC : à annoncer aux autres.
 local function wroteHere(db, id, order)
-  local state = stateOf(db, id)
-  state.written, state.told = version(order), order.signature
+  stateOf(db, id).written = version(order)
 end
 
 -- Renvoie l'identifiant, ou nil et la raison : invalid ou notShared.
 function Orders.place(db, fields, now, random)
   local id, order = Orders.new(fields, now, random)
-  if not Orders.check(id, order, now) or not db.mine[order.from] or db.mine[order.to] then return nil, "invalid" end
-  if not haveCommonGroup(db, order.from, order.to) then return nil, "notShared" end
-  db.orders[id] = order
+  if not Orders.check(id, order, now) or not isMine(db, order.from) then return nil, "invalid" end
+  local isOwn = isMine(db, order.to)
+  if not isOwn and not haveCommonGroup(db, order.from, order.to) then return nil, "notShared" end
+  db[isOwn and "ownOrders" or "orders"][id] = order
   wroteHere(db, id, order)
+  Orders.markTold(db, id)
   return id
 end
 
--- Renvoie vrai si le statut a changé.
+-- who : mon personnage qui agit
+local function act(db, id, order, status, now, who)
+  Orders.change(order, status, now, who)
+  wroteHere(db, id, order)
+  Orders.markTold(db, id)
+  return true
+end
+
+-- Renvoie vrai si le statut a changé. Entre mes personnages, j'ai les deux rôles.
 function Orders.setStatus(db, id, status, now)
-  local order = db.orders[id]
-  if not order then return false end
-  for _, allowed in ipairs(Orders.actions(order, Orders.role(db, order))) do
-    if allowed == status then
-      Orders.change(order, status, now)
-      wroteHere(db, id, order)
-      return true
+  local order = Orders.find(db, id)
+  if not order or Orders.statusAt(order, now) ~= order.status then return false end
+  for _, side in ipairs({ { "crafter", order.to }, { "client", order.from } }) do
+    for _, allowed in ipairs(isMine(db, side[2]) and Orders.actions(order, side[1]) or {}) do
+      if allowed == status then return act(db, id, order, status, now, side[2]) end
     end
   end
   return false
 end
 
+-- Prend une demande ouverte au nom d'un de mes personnages. Renvoie vrai si c'est fait.
+function Orders.claim(db, id, who, now)
+  local order = db.orders[id]
+  if not order or Orders.statusAt(order, now) ~= "open" or isMine(db, order.from) or not isMine(db, who) then
+    return false
+  end
+  return act(db, id, order, "accepted", now, who)
+end
+
+-- Note un courrier envoyé ou reçu par mon personnage. Renvoie vrai si c'est fait.
+function Orders.noteParcel(db, id, kind, items, now)
+  local order = Orders.find(db, id)
+  local role = order and Orders.role(db, order)
+  if not role or not order.to or not next(items) then return false end
+  local who, other = order.from, order.to
+  if role == "crafter" then who, other = other, who end
+  Orders.addParcel(order, kind, who, kind == "sent" and other or nil, items, now)
+  wroteHere(db, id, order)
+  return true
+end
+
 -- Retire les commandes abîmées ou trop vieilles, et ce que ce PC en savait.
 function Orders.clean(db, now)
-  local gone = {}
-  for id, order in pairs(db.orders) do
-    if not Orders.check(id, order, now) then gone[#gone + 1] = id end
+  for _, book in ipairs(BOOKS) do
+    local gone = {}
+    for id, order in pairs(db[book]) do
+      if not Orders.check(id, order, now) then gone[#gone + 1] = id end
+    end
+    for _, id in ipairs(gone) do db[book][id] = nil end
   end
-  for _, id in ipairs(gone) do db.orders[id] = nil end
   local orphans = {}
   for id in pairs(db.orderStates) do
-    if not db.orders[id] then orphans[#orphans + 1] = id end
+    if not Orders.find(db, id) then orphans[#orphans + 1] = id end
   end
   for _, id in ipairs(orphans) do db.orderStates[id] = nil end
 end
@@ -218,7 +318,7 @@ function Orders.news(db, now)
   local list = {}
   for id, order in pairs(db.orders) do
     local role, state = Orders.role(db, order), db.orderStates[id]
-    if role and NEWS[role][order.status] and not (state and state.told == order.signature)
+    if role and NEWS[role][order.status] and not (state and state.told == newsKey(order))
       and Orders.check(id, order, now) then
       list[#list + 1] = { id = id, order = order, role = role }
     end
@@ -235,36 +335,55 @@ function Orders.setChecked(db, id, checked)
 end
 
 function Orders.markTold(db, id)
-  stateOf(db, id).told = db.orders[id].signature
+  stateOf(db, id).told = newsKey(Orders.find(db, id))
+end
+
+---------------------------------------------------------------------------
+-- Réunion de deux versions
+---------------------------------------------------------------------------
+-- Reçoit une version contrôlée d'une commande et la réunit avec celle d'ici. Renvoie vrai si la
+-- commande a changé ici, puis vrai si la version d'ici est maintenant inconnue de l'expéditeur.
+function Orders.absorb(db, id, order, now)
+  local current = db.orders[id]
+  if not current then
+    db.orders[id] = order
+    return true, false
+  end
+  if current.signature == order.signature or not isSameOrder(current, order) then return false, false end
+  local isNewer = ns.Merge.isNewer(order, current)
+  local merged = copyOrder(current)
+  merged.log = Log.union(current.log, order.log)
+  settle(merged)
+  if merged.signature == current.signature then
+    if not isNewer then return false, false end
+    current.updatedAt = order.updatedAt + 1 -- ma version est plus complète : elle repasse devant
+    return false, true
+  end
+  local isKnown = merged.signature == order.signature
+  merged.updatedAt = isKnown and isNewer and order.updatedAt or math.max(current.updatedAt, order.updatedAt) + 1
+  if not Orders.check(id, merged, now) then return false, false end
+  db.orders[id] = merged
+  return true, not isKnown
 end
 
 ---------------------------------------------------------------------------
 -- Commandes vues par le moteur de synchro (mêmes fonctions que CharacterKind)
 ---------------------------------------------------------------------------
-local FIXED_FIELDS = { "from", "to", "recipeID", "quantity", "note", "matsBy", "createdAt" }
-
 -- Copie d'une commande reçue, réduite aux champs connus. Renvoie nil si elle est invalide.
 local function copyValid(id, received, now)
-  if not Orders.check(id, received, now) then return nil end
-  local order = { status = received.status, updatedAt = received.updatedAt, signature = received.signature }
-  for _, field in ipairs(FIXED_FIELDS) do order[field] = received[field] end
-  return order
-end
-
-local function isSameOrder(a, b)
-  for _, field in ipairs(FIXED_FIELDS) do
-    if a[field] ~= b[field] then return false end
-  end
-  return true
+  return Orders.check(id, received, now) and copyOrder(received) or nil
 end
 
 -- characters : la sorte « fiches ». Une commande va seulement là où vont la fiche du client et
 -- celle du crafteur. La trace d'une fiche nettoyée suffit : la commande, elle, court toujours.
+-- Une demande ouverte va dans tous les groupes du client, et y reste une fois prise :
+-- sinon les membres d'un autre groupe la verraient toujours ouverte.
 function Orders.newKind(db, env, characters)
   local kind = {}
+  local origins = {} -- [identifiant] = { signature, group } : version reçue de ce groupe, qui la connaît donc
 
   local function concerns(order, members)
-    return members[order.from] ~= nil and members[order.to] ~= nil
+    return members[order.from] ~= nil and (order.open or members[order.to] ~= nil)
   end
 
   function kind.entries(group)
@@ -285,19 +404,33 @@ function Orders.newKind(db, env, characters)
     return Orders.check(id, order, env.now()) and order or nil
   end
 
+  -- Renvoie vrai si la commande a changé, puis vrai s'il faut répondre avec la version d'ici.
+  -- Quand deux versions sont réunies, le client et le crafteur l'annoncent. Les autres se
+  -- contentent de répondre : à plusieurs, ils enverraient tous la même chose.
   function kind.receive(id, received, group)
     local order = copyValid(id, received, env.now())
     if not order or not concerns(order, characters.entries(group)) then return false end
+    local kept, isIncomplete = Orders.absorb(db, id, order, env.now())
     local current = db.orders[id]
-    if current and (current.signature == order.signature or not isSameOrder(current, order)
-      or not ns.Merge.isNewer(order, current)) then
-      return false
+    local role = Orders.role(db, current)
+    if isIncomplete and role then
+      wroteHere(db, id, current)
+      return kept
     end
-    db.orders[id] = order
-    return true
+    if kept and not isIncomplete and current.open and role == "client" then
+      -- Celui qui prend ma demande n'est pas forcément dans tous mes groupes : à moi de les prévenir.
+      origins[id] = { signature = current.signature, group = group }
+      wroteHere(db, id, current)
+    end
+    return kept, isIncomplete
   end
 
-  -- Seulement ce qui a été écrit ici : une commande reçue n'est pas à annoncer de nouveau.
+  function kind.isKnown(id, group)
+    local origin, order = origins[id], db.orders[id]
+    return origin ~= nil and order ~= nil and origin.group == group and origin.signature == order.signature
+  end
+
+  -- Seulement ce qui vient d'ici : une commande reçue n'est pas à annoncer de nouveau.
   function kind.mine()
     local versions = {}
     for id, state in pairs(db.orderStates) do

@@ -21,7 +21,7 @@ describe("LiveData.build", function()
   end
 
   before_each(function()
-    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/Orders.lua", "Core/Text.lua",
+    ns = load("Core/Signature.lua", "Core/Profile.lua", "Core/Store.lua", "Core/OrderLog.lua", "Core/Orders.lua", "Core/Text.lua",
       "Core/Catalog.lua", "Core/LiveData.lua")
     db = ns.Store.prepare(nil, NOW)
     save(ME, "MAGE", { [ALCHEMY] = { 10 }, [COOKING] = { 20 }, [HERBALISM] = false, [SMITHING] = false })

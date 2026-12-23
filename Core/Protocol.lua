@@ -5,7 +5,8 @@
 --   WANT    ids, giving, prints  fiches demandées, nombre de fiches qui vont suivre, empreinte
 --   DATA    items             fiches demandées
 --   CHANGED items             fiche qui vient de changer
--- Chaque contenu est rangé par sorte de données (character, link, order).
+-- Chaque contenu est rangé par sorte de données (character, link, order2). Une sorte dont le
+-- format change prend un nouveau nom : les versions précédentes l'ignorent, sans la redemander.
 local _, ns = ...
 
 local Protocol = {}

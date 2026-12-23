@@ -44,15 +44,16 @@ function Store.defaultWindow()
   return copy(DEFAULT_WINDOW)
 end
 
--- Tables de données. Les cinq dernières restent sur ce PC :
+-- Tables de données. Les six dernières restent sur ce PC :
 --   mine       mes personnages : dates de scan, dernier passage, groupes
 --   presence   [nom] = { seen = vu en ligne, since = fiche reçue la première fois }
 --   forgotten  [nom] = trace d'une fiche retirée, pour ne pas la reprendre aussitôt
 --   pricesAt   [faction] = dernière mise à jour des prix d'Auctionator
 --   orderStates  [identifiant] = ce que ce PC sait d'une commande (voir Orders.lua)
+--   ownOrders    [identifiant] = commande entre deux de mes personnages
 local DATA_TABLES = {
   "characters", "recipes", "orders", "linkRequests",
-  "mine", "presence", "forgotten", "pricesAt", "orderStates",
+  "mine", "presence", "forgotten", "pricesAt", "orderStates", "ownOrders",
 }
 
 local DAY = 86400

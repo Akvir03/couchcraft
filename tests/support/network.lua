@@ -3,7 +3,7 @@ local loadAddon = require("addon")
 
 local FILES = {
   "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Digest.lua", "Core/Store.lua",
-  "Core/Protocol.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/Links.lua", "Core/Orders.lua",
+  "Core/Protocol.lua", "Core/Outbox.lua", "Core/CharacterKind.lua", "Core/Links.lua", "Core/OrderLog.lua", "Core/Orders.lua",
   "Core/SyncEngine.lua",
 }
 
@@ -71,10 +71,10 @@ return function(options)
       network.transfers = network.transfers + 1
       if not belongs(item, message.group) then network.leaks[#network.leaks + 1] = id .. " hors du groupe" end
     end
-    for id, order in pairs(message.items and message.items.order or {}) do
+    for id, order in pairs(message.items and message.items.order2 or {}) do
       network.orderTransfers = network.orderTransfers + 1
       local members = network.groups[message.group].members
-      if not members[order.from] or not members[order.to] then network.leaks[#network.leaks + 1] = id .. " hors du groupe" end
+      if not members[order.from] or not (order.open or members[order.to]) then network.leaks[#network.leaks + 1] = id .. " hors du groupe" end
     end
     for id in pairs(message.index and message.index.character or {}) do
       if not network.groups[message.group].members[id] then network.leaks[#network.leaks + 1] = id .. " listé" end
@@ -172,7 +172,7 @@ return function(options)
     env.post = function(target, key, build) player.outbox:add({ target = target, key = key, build = build }) end
     env.kinds = { character = ns.CharacterKind.new(player.db, env) }
     env.kinds.link = ns.Links.newKind(player.db, env, env.kinds.character)
-    env.kinds.order = ns.Orders.newKind(player.db, env, env.kinds.character)
+    env.kinds.order2 = ns.Orders.newKind(player.db, env, env.kinds.character)
     return ns.SyncEngine.new(env)
   end
 
