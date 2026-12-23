@@ -216,6 +216,16 @@ function TestMode.setStatus(db, id, status, now)
   return true
 end
 
+-- Un courrier de who, un de mes personnages : simulé, rien ne passe par la boîte aux lettres du jeu.
+function TestMode.noteParcel(db, id, kind, who, items, now)
+  local view = TestMode.view(db)
+  if not Orders.noteParcel(view, id, kind, who, items, now) then return false end
+  local order = view.orders[id]
+  local to = kind == "sent" and (who == order.from and order.to or order.from) or nil
+  TestMode.note(db, now, kind, { who = who, to = to, items = items })
+  return true
+end
+
 ---------------------------------------------------------------------------
 -- Outils des simulations
 ---------------------------------------------------------------------------
@@ -345,8 +355,8 @@ end
 
 local function take(run, id, items)
   local order = run.source.orders[id]
-  Orders.noteParcel(run.source, id, "received", items, run.now + 1) -- après l'envoi, même simulé à la même seconde
   local who = Orders.role(run.source, order) == "client" and order.from or order.to
+  Orders.noteParcel(run.source, id, "received", who, items, run.now + 1) -- après l'envoi, même simulé à la même seconde
   TestMode.note(run.db, run.now, "received", { who = who, items = items })
 end
 
@@ -390,7 +400,18 @@ local function advance(run, from, to)
 end
 
 function actions.decline(run) return advance(run, "new", "declined") end
-function actions.craft(run) return advance(run, "accepted", "crafted") end
+
+-- Le crafteur prend d'abord mon courrier de composants, s'il y en a un en route.
+function actions.craft(run)
+  local id, order = findByRole(run, "client", "accepted")
+  if not id then return false end
+  local _, onTheWay = remainingReagents(run, order)
+  if next(onTheWay) then
+    arrive(run, id, function(copy) Orders.addParcel(copy, "received", copy.to, nil, onTheWay, run.now) end)
+    TestMode.note(run.db, run.now, "received", { who = order.to, items = onTheWay })
+  end
+  return advance(run, "accepted", "crafted")
+end
 
 function actions.deliver(run)
   local id, order = findByRole(run, "client", "crafted")

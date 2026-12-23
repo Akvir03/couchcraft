@@ -324,13 +324,13 @@ function Orders.claim(db, id, who, now)
   return act(db, id, order, "accepted", now, who)
 end
 
--- Note un courrier envoyé ou reçu par mon personnage. Renvoie vrai si c'est fait.
-function Orders.noteParcel(db, id, kind, items, now)
+-- Note un courrier envoyé ou reçu par who, un de mes personnages. Renvoie vrai si c'est fait.
+function Orders.noteParcel(db, id, kind, who, items, now)
   local order = Orders.find(db, id)
-  local role = order and Orders.role(db, order)
-  if not role or not order.to or not next(items) then return false end
-  local who, other = order.from, order.to
-  if role == "crafter" then who, other = other, who end
+  if not order or not order.to or not isMine(db, who) or who ~= order.from and who ~= order.to or not next(items) then
+    return false
+  end
+  local other = who == order.from and order.to or order.from
   Orders.addParcel(order, kind, who, kind == "sent" and other or nil, items, now)
   wroteHere(db, id, order)
   return true

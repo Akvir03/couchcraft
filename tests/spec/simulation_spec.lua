@@ -16,7 +16,7 @@ local function playOrders(network, player, names)
   elseif choice <= 6 then
     Orders.claim(db, id, player.name, now)
   elseif choice <= 9 then
-    Orders.noteParcel(db, id, "sent", { [501] = random(1, 9) }, now)
+    Orders.noteParcel(db, id, "sent", player.name, { [501] = random(1, 9) }, now)
   else
     local actions = Orders.actions(db.orders[id], Orders.role(db, db.orders[id]))
     if #actions > 0 then Orders.setStatus(db, id, actions[random(1, #actions)], now) end

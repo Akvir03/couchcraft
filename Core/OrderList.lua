@@ -46,7 +46,7 @@ end
 
 -- Composants que me ont envoyés mes clients pour des commandes à fabriquer : ils sont dans mes sacs,
 -- mais pas à moi. { [itemID] = quantité }
-local function reservedItems(source, me)
+function OrderList.reserved(source, me)
   local reserved = {}
   for _, book in ipairs({ source.orders, source.ownOrders }) do
     for _, order in pairs(book) do
@@ -144,7 +144,7 @@ function OrderList.build(source, me, now, countItem)
   for id, order in pairs(source.ownOrders) do add(id, order, true) end
   OrderList.sort(rows)
 
-  local reserved = reservedItems(source, me)
+  local reserved = OrderList.reserved(source, me)
   local stock = setmetatable({}, { __index = function(stock, itemID)
     stock[itemID] = math.max(0, countItem(itemID) - (reserved[itemID] or 0))
     return stock[itemID]
