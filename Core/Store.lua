@@ -4,7 +4,7 @@ local _, ns = ...
 local Store = {}
 ns.Store = Store
 
-Store.VERSION = 1
+Store.VERSION = 2 -- 2 : les commandes ont un suivi
 
 local DEFAULT_WINDOW = { width = 854, height = 588, scale = 1, tab = "catalog" }
 local DEFAULT_MINIMAP = { shown = true, angle = 215 } -- angle en degrés autour de la minicarte
@@ -72,7 +72,6 @@ end
 
 function Store.prepare(saved, now)
   local db = type(saved) == "table" and saved or {}
-  if type(db.version) ~= "number" then db.version = Store.VERSION end
   for key, defaults in pairs({ window = DEFAULT_WINDOW, minimap = DEFAULT_MINIMAP, options = DEFAULT_OPTIONS }) do
     if type(db[key]) ~= "table" then db[key] = {} end
     fill(db[key], defaults)
@@ -80,6 +79,8 @@ function Store.prepare(saved, now)
   for _, key in ipairs(DATA_TABLES) do
     if type(db[key]) ~= "table" then db[key] = {} end
   end
+  if db.version == 1 then ns.Orders.upgrade(db) end
+  if type(db.version) ~= "number" or db.version < Store.VERSION then db.version = Store.VERSION end
 
   local broken = {}
   for name, profile in pairs(db.characters) do

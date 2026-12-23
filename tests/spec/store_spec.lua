@@ -21,7 +21,8 @@ describe("Store", function()
 
   describe("prepare", function()
     it("crée une base vide et numérotée", function()
-      assert.equals(1, db.version)
+      assert.equals(2, db.version)
+      assert.same({}, db.ownOrders)
       assert.same({}, db.characters)
       assert.same({}, db.recipes)
       assert.same({}, db.orders)
@@ -36,6 +37,74 @@ describe("Store", function()
       assert.equals("members", saved.window.tab)
       assert.equals(588, saved.window.height)
       assert.same({}, saved.characters)
+    end)
+
+    describe("depuis la version 1", function()
+      local ANA, BO = "Ana Un", "Bo Deux"
+      local ID = ANA .. ":" .. NOW .. ":4821"
+
+      -- Commande telle que la version 1 l'enregistrait
+      local function upgrade(status, changes)
+        local order = { from = ANA, to = BO, recipeID = 13510, quantity = 5, matsBy = "client", note = "Merci",
+          status = status, createdAt = NOW, updatedAt = status == "new" and NOW or NOW + 60 }
+        for key, value in pairs(changes or {}) do order[key] = value end
+        order.signature = ns.Signature.hash(table.concat({ order.from, order.to, order.recipeID, order.quantity,
+          order.matsBy, order.status, order.createdAt, tostring(order.note) }, "|"))
+        local states = { [ID] = { told = order.signature, checked = true, written = order.signature .. "@" .. order.updatedAt } }
+        local saved = Store.prepare({ version = 1, orders = { [ID] = order }, orderStates = states,
+          mine = { [ANA] = { scans = {} } } }, NOW + 3600)
+        return saved.orders[ID], saved
+      end
+
+      it("reconstruit le suivi de chaque commande", function()
+        local authors = { accepted = BO, declined = BO, crafted = BO, cancelled = ANA, delivered = false }
+        for status, author in pairs(authors) do
+          local order, saved = upgrade(status)
+          assert.equals(2, saved.version)
+          assert.same({
+            { t = NOW, who = ANA, kind = "status", status = "new" },
+            { t = NOW + 60, who = author or nil, kind = "status", status = status },
+          }, order.log)
+          assert.equals(status, order.status)
+          assert.equals(NOW + 60, order.updatedAt)
+          assert.equals("Merci", order.note)
+        end
+        assert.same({ { t = NOW, who = ANA, kind = "status", status = "new" } }, (upgrade("new")).log)
+      end)
+
+      it("ne refait pas les annonces et garde ce que ce PC savait", function()
+        local order, saved = upgrade("accepted")
+        assert.same({}, ns.Orders.news(saved, NOW + 3600))
+        assert.is_true(saved.orderStates[ID].checked)
+        assert.equals(order.signature .. "@" .. order.updatedAt, saved.orderStates[ID].written)
+      end)
+
+      it("annonce encore ce qui ne l'avait pas été", function()
+        local _, saved = upgrade("accepted")
+        saved.orderStates[ID].told = nil
+        assert.equals(1, #ns.Orders.news(saved, NOW + 3600))
+      end)
+
+      it("retire une commande abîmée sans s'arrêter", function()
+        assert.is_nil((upgrade("accepted", { quantity = 0 })))
+        local saved = Store.prepare({ version = 1, orders = { a = "texte", b = {}, c = { from = 5, to = {}, status = "new" } } }, NOW)
+        assert.same({}, saved.orders)
+      end)
+
+      it("ne touche ni aux fiches, ni aux options", function()
+        Store.saveCharacter(db, ANA, profileWith({ 1 }), NOW)
+        local signature = db.characters[ANA].signature
+        db.version, db.ownOrders, db.options.cleanupDays = 1, nil, 15
+        local again = Store.prepare(db, NOW)
+        assert.equals(signature, again.characters[ANA].signature)
+        assert.equals(15, again.options.cleanupDays)
+      end)
+
+      it("ne recommence pas au chargement suivant", function()
+        local order, saved = upgrade("crafted")
+        local signature = order.signature
+        assert.equals(signature, Store.prepare(saved, NOW + 3601).orders[ID].signature)
+      end)
     end)
 
     it("garde les options choisies", function()

@@ -17,7 +17,7 @@ describe("Debug.lines", function()
   end)
 
   it("fonctionne sur une base vide", function()
-    assert.same({ "Format 1 · 0 personnage · 0 recette", "Aucun scan depuis la connexion" }, lines())
+    assert.same({ "Format 2 · 0 personnage · 0 recette", "Aucun scan depuis la connexion" }, lines())
   end)
 
   it("montre signature, dates, niveaux et recettes de chaque fiche", function()
@@ -31,7 +31,7 @@ describe("Debug.lines", function()
     db.mine["Ana Un"] = { scans = { [ALCHEMY] = NOW + 7 } }
     local signature = db.characters["Ana Un"].signature
     assert.same({
-      "Format 1 · 1 personnage · 0 recette",
+      "Format 2 · 1 personnage · 0 recette",
       "Ana Un : signature " .. signature .. ", modifiée le t0",
       "   Forge 1 / 75 : jamais scanné",
       "   Alchimie 285 / 300 : 2 recettes, scan t7",

@@ -274,6 +274,24 @@ function Orders.noteParcel(db, id, kind, items, now)
   return true
 end
 
+-- Données de la version 1, sans suivi : il est reconstruit à partir des deux dates connues, avec
+-- le même résultat sur tous les PC. Une commande abîmée est laissée à Orders.clean.
+function Orders.upgrade(db)
+  for id, order in pairs(db.orders) do
+    if type(order) == "table" and ns.Profile.isName(order.from) and ns.Profile.isName(order.to)
+      and type(order.createdAt) == "number" and type(order.updatedAt) == "number" and type(order.signature) == "string" then
+      local state, signature, written = db.orderStates[id] or {}, order.signature, version(order)
+      order.log = Log.addStatus({}, "new", order.from, order.createdAt)
+      if order.status ~= "new" then
+        order.log = Log.addStatus(order.log, order.status, order[AUTHORS[order.status]], order.updatedAt)
+      end
+      settle(order)
+      state.told = state.told == signature and newsKey(order) or nil
+      state.written = state.written == written and version(order) or nil
+    end
+  end
+end
+
 -- Retire les commandes abîmées ou trop vieilles, et ce que ce PC en savait.
 function Orders.clean(db, now)
   for _, book in ipairs(BOOKS) do
