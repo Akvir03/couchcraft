@@ -1,7 +1,7 @@
 local load = require("addon")
 
 -- Clés construites dans le code : L["STATUS_" .. x], ou données par leur nom.
-local PREFIXES = { "^STATUS_", "^REAGENTS_", "^SCAN_RESULT_", "^LINK_RESULT_", "^ORDER_RESULT_", "^ORDER_NEWS_",
+local PREFIXES = { "^STATUS_%l", "^FILTER_", "^STAGE_", "^ROLE_", "^STEP_", "^PROVIDED_", "^LOG_%l", "^SCAN_RESULT_", "^LINK_RESULT_", "^ORDER_RESULT_", "^ORDER_NEWS_",
   "^PROVIDER_", "^TEST_ACTION_", "^TEST_LOG_", "^TEST_NONE_" }
 
 local function read(path)
@@ -56,6 +56,30 @@ describe("Textes français", function()
     for _, result in ipairs({ "saved", "same", "invalid", "optedOut", "notShared" }) do
       assert.is_true(rawget(texts, "LINK_RESULT_" .. result) ~= nil)
     end
+  end)
+
+  it("a un texte pour tout ce que montre l'onglet Commandes", function()
+    local wanted = {
+      FILTER_ = load("Core/Orders.lua", "Core/OrderList.lua").OrderList.FILTERS,
+      STAGE_ = { "todo", "progress", "open", "finished" },
+      ROLE_ = { "client", "crafter", "own", "candidate", "late" },
+      STEP_ = { "asked", "accepted", "reagents", "crafted", "delivered" },
+      PROVIDED_ = { "me", "client", "crafter", "discuss" },
+      STATUS_ = { "new", "open", "accepted", "crafted", "delivered", "cancelled", "declined", "expired" },
+      ORDER_NEWS_ = { "new", "open", "accepted", "crafted", "delivered", "declined", "expired", "late" },
+      ORDER_RESULT_ = { "invalid", "notShared", "noGroup" },
+      LOG_ = { "new", "open", "accepted", "claimed", "alsoClaimed", "declined", "abandoned", "cancelled", "crafted",
+        "delivered", "deliveredUnknown", "confirmed", "expired", "sent", "sentPending", "received", "wait_answer",
+        "wait_answer_me", "wait_send", "wait_send_me", "wait_mail", "wait_mail_me", "wait_discuss", "wait_craft",
+        "wait_craft_me", "wait_deliver", "wait_deliver_me", "wait_taker" },
+    }
+    local missing = {}
+    for prefix, keys in pairs(wanted) do
+      for _, key in ipairs(keys) do
+        if rawget(texts, prefix .. key) == nil then missing[#missing + 1] = prefix .. key end
+      end
+    end
+    assert.same({}, missing)
   end)
 
   it("a un texte pour chaque simulation et chaque ligne du journal de test", function()

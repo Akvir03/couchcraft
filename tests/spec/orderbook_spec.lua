@@ -130,6 +130,80 @@ describe("OrderBook", function()
     assert.same({}, chat)
   end)
 
+  describe("demande ouverte", function()
+    local BO = "Bo Deux"
+
+    local function learn(name)
+      local profile = ns.db.characters[name]
+      ns.Profile.setLevels(profile, { { skillLine = 171, name = "Alchimie", level = 300, maxLevel = 300 } }, {}, game.now)
+      ns.Profile.setRecipes(profile, 171, { TITANS })
+    end
+    local function has(text, part) return text:find(part, 1, true) ~= nil end
+
+    it("part à tous et le confirme sans nommer de crafteur", function()
+      assert.is_true(ns.OrderBook.place({ recipeID = TITANS, quantity = 5, matsBy = "client" }))
+      local _, order = next(ns.db.orders)
+      assert.equals("open", order.status)
+      assert.equals(1, changes)
+      assert.is_true(has(chat[1], "5 × Flacon des Titans"))
+      assert.is_nil(chat[1]:find("nil", 1, true))
+    end)
+
+    it("explique qu'aucun groupe n'est coché", function()
+      addCharacter(ME, nil)
+      assert.is_false(ns.OrderBook.place({ recipeID = TITANS, quantity = 5, matsBy = "client" }))
+      assert.is_true(has(chat[1], "aucun groupe"))
+    end)
+
+    it("s'annonce dans la discussion à qui connaît la recette, sans son", function()
+      arrive(ANA, nil)
+      ns.OrderBook.announce()
+      assert.same({}, chat)
+      learn(ME)
+      ns.OrderBook.announce()
+      ns.OrderBook.announce()
+      assert.equals(1, #chat)
+      assert.is_true(has(chat[1], "Ana Un") and has(chat[1], "5 × Flacon des Titans"))
+      assert.same({}, sounds)
+    end)
+
+    it("se prend avec mon personnage qui connaît la recette", function()
+      local ALT = "Moi Deux"
+      ns.db.mine[ALT] = { scans = {} }
+      addCharacter(ALT, GUILD)
+      learn(ALT)
+      local id = arrive(ANA, nil)
+      assert.is_true(ns.OrderBook.claim(id))
+      assert.equals(ALT, ns.db.orders[id].to)
+      assert.equals(1, changes)
+      assert.is_true(has(chat[1], ALT))
+      assert.is_false(ns.OrderBook.claim(id))
+      assert.is_true(has(chat[2], "plus disponible"))
+      assert.equals(2, changes) -- l'affichage doit montrer que la demande est partie
+    end)
+
+    it("prévient celui qui l'a prise trop tard, et le client à l'expiration", function()
+      learn(ME)
+      local id = arrive(ANA, nil)
+      local other = ns.Orders.copy(ns.db.orders[id])
+      game.wait(20)
+      chat = {}
+      ns.OrderBook.claim(id)
+      ns.Orders.change(other, "accepted", game.now - 5, BO)
+      ns.Orders.absorb(ns.db, id, other, game.now)
+      ns.OrderBook.announce()
+      assert.equals(2, #chat)
+      assert.is_true(has(chat[2], BO) and has(chat[2], "avant toi"))
+      ns.OrderBook.place({ recipeID = TITANS, quantity = 1, matsBy = "client" })
+      game.wait(7 * 86400)
+      chat = {}
+      ns.OrderBook.announce()
+      assert.equals(1, #chat)
+      assert.is_true(has(chat[1], "1 × Flacon des Titans"))
+      assert.is_nil(chat[1]:find("nil", 1, true))
+    end)
+  end)
+
   describe("mode test", function()
     local SMITH, CLIENT = "Test – Forgeron", "Test – Client"
     local refreshes
@@ -164,6 +238,29 @@ describe("OrderBook", function()
       assert.is_true(next(ns.db.orders) ~= nil)
       assert.same({}, ns.db.test.orders)
       assert.equals(1, changes)
+    end)
+
+    it("garde ici une demande à tous, même en guilde", function()
+      assert.is_true(order(nil))
+      assert.same({}, ns.db.orders)
+      assert.equals("open", select(2, next(ns.db.test.orders)).status)
+      assert.equals(0, changes)
+      assert.is_true(chat[1]:find("reste sur ce PC", 1, true) ~= nil)
+      ns.TestMode.setActive(ns.db, false)
+      assert.is_true(order(nil))
+      assert.is_true(next(ns.db.orders) ~= nil)
+    end)
+
+    it("prend une demande de test sans prévenir la synchro", function()
+      ns.db.recipes[TITANS].reagents = { { itemID = 501, quantity = 1 } }
+      ns.Profile.setLevels(ns.db.characters[ME], { { skillLine = 171, name = "Alchimie", level = 300, maxLevel = 300 } }, {}, game.now)
+      ns.Profile.setRecipes(ns.db.characters[ME], 171, { TITANS })
+      ns.TestMode.simulate(ns.db, "open", ME, game.now, math.random)
+      local id = next(ns.db.test.orders)
+      assert.is_true(ns.OrderBook.claim(id))
+      assert.equals(ME, ns.db.test.orders[id].to)
+      assert.equals(0, changes)
+      assert.equals(1, refreshes)
     end)
 
     it("refuse un personnage fictif une fois désactivé", function()
@@ -208,7 +305,7 @@ describe("OrderBook", function()
     local lists, accepted
 
     local function send(...)
-      ns.OrderBook.sendShopping({ { checked = true, missing = { ... } } })
+      ns.OrderBook.sendShopping({ { missing = { ... } } })
     end
 
     before_each(function()

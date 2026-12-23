@@ -74,7 +74,7 @@ local function createRow(row)
     ns.CatalogTab.open(nil, row.data.name)
   end)
   row.recipes:SetPoint("TOPRIGHT", -8, -(ROW_HEIGHT + 2))
-  row.whisper = Widgets.button(row, L.WHISPER, 140, ns.notAvailable)
+  row.whisper = Widgets.button(row, L.WHISPER, 140, function() Widgets.whisper(row.data.name) end)
   row.whisper:SetPoint("TOP", row.recipes, "BOTTOM", 0, -4)
   row:SetScript("OnClick", toggleRow)
 end

@@ -1,4 +1,4 @@
--- Petite fenêtre « Commander », ouverte depuis le Catalogue à côté d'un crafteur.
+-- Petite fenêtre « Commander », ouverte depuis le Catalogue à côté d'un crafteur, ou « Demander à tous ».
 local _, ns = ...
 local L, Widgets, Items, Theme = ns.L, ns.Widgets, ns.Items, ns.Theme
 
@@ -11,7 +11,7 @@ local ICON, MAX_REAGENTS, FITTING = 24, 8, 5 -- au-delà de 5 composants, la fen
 local PROVIDERS = { "client", "crafter", "discuss" }
 
 local overlay, window -- voile sur l'onglet, et fenêtre posée dessus
-local current         -- { member, level, recipeID, recipe, name }
+local current         -- { member, level, recipeID, recipe, name } ; member absent : à tous
 local matsBy
 
 local function quantity()
@@ -40,7 +40,7 @@ local function confirm()
   if ns.isDemo() then
     ns.notAvailable()
   elseif not ns.OrderBook.place({
-    to = current.member.name, recipeID = current.recipeID, quantity = quantity(),
+    to = current.member and current.member.name, recipeID = current.recipeID, quantity = quantity(),
     matsBy = matsBy, note = window.note:GetText(),
   }) then
     return -- la raison est dans la discussion : on laisse corriger
@@ -85,7 +85,7 @@ local function create(parent)
   window:SetSize(WIDTH, HEIGHT)
   window:SetPoint("CENTER")
   Theme.window(window)
-  Widgets.titlePlate(window, L.ORDER, 160)
+  window.title = Widgets.titlePlate(window, L.ORDER, 160)
   Widgets.closeButton(window, function() overlay:Hide() end)
 
   window.icon = Widgets.itemIcon(window, 34, true)
@@ -144,20 +144,30 @@ local function yieldText(recipeID)
   return L.ORDER_YIELD:format(low == high and tostring(high) or L.ORDER_YIELD_RANGE:format(low, high))
 end
 
--- order : { member, level, recipeID, recipe, name }
+local function describeCrafter(order)
+  local member = order.member
+  if not member then
+    return ns.TestMode.isActive(ns.db) and L.ORDER_TO_ALL_TEST or L.ORDER_TO_ALL
+  end
+  return table.concat({
+    L.ORDER_TO:format(member.name),
+    L.PROFESSION_LEVEL:format(Items.professionName(order.recipe.skillLine), order.level),
+    member.online and L.ONLINE or ns.Text.ago(L, GetServerTime(), member.lastSeen),
+  }, L.SEPARATOR)
+end
+
+-- order : { member, level, recipeID, recipe, name } ; member absent pour demander à tous
 function OrderWindow.open(parent, order)
   current = order
   if not overlay then create(parent) end
-  local member, recipe = order.member, order.recipe
+  local recipe, title = order.recipe, order.member and L.ORDER or L.ASK_ALL
+  window.title:SetText(title)
+  window.confirm:SetText(title)
   window:SetWidth(WIDTH + math.max(0, #recipe.reagents - FITTING) * (ICON + 3))
   window.icon:SetRecipe(recipe)
   window.name:SetText(order.name)
   window.name:SetTextColor(Items.recipeColor(recipe))
-  window.crafter:SetText(table.concat({
-    L.ORDER_TO:format(member.name),
-    L.PROFESSION_LEVEL:format(Items.professionName(recipe.skillLine), order.level),
-    member.online and L.ONLINE or ns.Text.ago(L, GetServerTime(), member.lastSeen),
-  }, L.SEPARATOR))
+  window.crafter:SetText(describeCrafter(order))
   window.yield:SetText(yieldText(order.recipeID))
   window.note:SetText("")
   window.quantity:SetText("1")

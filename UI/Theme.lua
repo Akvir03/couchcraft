@@ -166,27 +166,55 @@ function Theme.window(frame)
   Theme.border(frame, 3, Theme.BORDER)
 end
 
+-- Texture découpée en rond, à cette distance du bord du cadre
+local function disc(frame, inset, texture, sublevel, hex)
+  local region = frame:CreateTexture(nil, "ARTWORK", nil, sublevel)
+  region:SetPoint("TOPLEFT", inset, -inset)
+  region:SetPoint("BOTTOMRIGHT", -inset, inset)
+  region:SetTexture(texture)
+  if hex then region:SetVertexColor(color(hex):GetRGB()) end
+  local mask = frame:CreateMaskTexture()
+  mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  mask:SetAllPoints(region)
+  region:AddMaskTexture(mask)
+  return region
+end
+
 -- Médaillon rond : anneau doré, fond noir et icône
 function Theme.medallion(parent, icon, size)
   local medallion = CreateFrame("Frame", nil, parent)
   medallion:SetSize(size, size)
-  local function disc(inset, texture, sublevel, hex)
-    local region = medallion:CreateTexture(nil, "ARTWORK", nil, sublevel)
-    region:SetPoint("TOPLEFT", inset, -inset)
-    region:SetPoint("BOTTOMRIGHT", -inset, inset)
-    region:SetTexture(texture)
-    if hex then region:SetVertexColor(color(hex):GetRGB()) end
-    local mask = medallion:CreateMaskTexture()
-    mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mask:SetAllPoints(region)
-    region:AddMaskTexture(mask)
-    return region
-  end
-  disc(0, WHITE, 1, "000000")
-  disc(1, WHITE, 2, Theme.BORDER)
-  disc(4, WHITE, 3, "000000")
-  disc(5, icon, 4):SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  disc(medallion, 0, WHITE, 1, "000000")
+  disc(medallion, 1, WHITE, 2, Theme.BORDER)
+  disc(medallion, 4, WHITE, 3, "000000")
+  disc(medallion, 5, icon, 4):SetTexCoord(0.07, 0.93, 0.07, 0.93)
   return medallion
+end
+
+local STEP_ON, STEP_OFF = "ffd100", "4a4438"
+
+-- Étape de la frise d'une commande : rond doré coché (done), cerclé d'or (current) ou de gris (todo),
+-- et trait vers l'étape suivante, à placer par l'onglet.
+function Theme.step(parent)
+  local step = CreateFrame("Frame", nil, parent)
+  step:SetSize(16, 16)
+  local ring, fill = disc(step, 0, WHITE, 1), disc(step, 2, WHITE, 2)
+  local mark = step:CreateTexture(nil, "ARTWORK", nil, 3)
+  mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+  mark:SetPoint("CENTER", 1, 1)
+  mark:SetSize(18, 18)
+  mark:SetDesaturated(true)
+  mark:SetVertexColor(0.1, 0.08, 0)
+  step.line = solid(parent, "ARTWORK", 1)
+  step.line:SetHeight(2)
+
+  function step:SetState(state, isLinked)
+    ring:SetVertexColor(color(state == "todo" and STEP_OFF or STEP_ON):GetRGB())
+    fill:SetVertexColor(color(state == "done" and STEP_ON or "000000"):GetRGB())
+    mark:SetShown(state == "done")
+    self.line:SetVertexColor(color(isLinked and STEP_ON or STEP_OFF):GetRGB())
+  end
+  return step
 end
 
 ---------------------------------------------------------------------------

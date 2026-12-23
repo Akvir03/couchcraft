@@ -18,10 +18,16 @@ function OrderBook.describe(order)
   return L.ORDER_ITEM:format(order.quantity, name)
 end
 
--- fields : to, recipeID, quantity, matsBy, note. Renvoie vrai si la commande est passée.
--- Une commande à un personnage fictif reste dans les données de test : la synchro n'en sait rien.
+-- Pour relire les données après un changement. La synchro n'a rien à savoir d'une commande de test.
+local function changed(isTest)
+  if isTest then ns.refreshSoon() else ns.dataChanged() end
+end
+
+-- fields : to (absent pour demander à tous), recipeID, quantity, matsBy, note. Renvoie vrai si la
+-- commande est passée. En mode test, une commande à un personnage fictif et une demande à tous restent
+-- dans les données de test.
 function OrderBook.place(fields)
-  local isTest = ns.TestMode.isActive(ns.db) and ns.TestMode.isTest(fields.to)
+  local isTest = ns.TestMode.isActive(ns.db) and (not fields.to or ns.TestMode.isTest(fields.to))
   local id, reason = (isTest and ns.TestMode or ns.Orders).place(ns.db, {
     from = ns.me, to = fields.to, recipeID = fields.recipeID, quantity = fields.quantity,
     matsBy = fields.matsBy, note = fields.note,
@@ -30,19 +36,43 @@ function OrderBook.place(fields)
     ns.print(L["ORDER_RESULT_" .. reason])
     return false
   end
-  ns.print((isTest and L.ORDER_RESULT_test or L.ORDER_RESULT_saved):format(fields.to, OrderBook.describe(fields)))
-  if isTest then ns.refreshSoon() else ns.dataChanged() end
+  local item = OrderBook.describe(fields)
+  if fields.to then
+    ns.print((isTest and L.ORDER_RESULT_test or L.ORDER_RESULT_saved):format(fields.to, item))
+  else
+    ns.print((isTest and L.ORDER_RESULT_openTest or L.ORDER_RESULT_open):format(item))
+  end
+  changed(isTest)
   return true
 end
 
-function OrderBook.setStatus(id, status)
-  if ns.TestMode.isTestOrder(ns.db, id) then
-    ns.TestMode.setStatus(ns.db, id, status, GetServerTime())
-    ns.refreshSoon()
+-- Prend une demande ouverte, avec le personnage connecté s'il connaît la recette, sinon un autre des
+-- miens. Renvoie vrai si c'est fait.
+function OrderBook.claim(id)
+  local isTest = ns.TestMode.isTestOrder(ns.db, id)
+  local done
+  if isTest then
+    done = ns.TestMode.claim(ns.db, id, ns.me, GetServerTime())
   else
-    ns.Orders.setStatus(ns.db, id, status, GetServerTime())
-    ns.dataChanged()
+    local order = ns.db.orders[id]
+    local who = order and ns.Orders.findCandidate(ns.db, order, ns.me)
+    done = who ~= nil and ns.Orders.claim(ns.db, id, who, GetServerTime())
   end
+  if done then
+    local order = ns.Orders.find(ns.TestMode.source(ns.db, id), id)
+    ns.print(L.ORDER_RESULT_claimed:format(order.to, OrderBook.describe(order)))
+  else
+    ns.print(L.ORDER_RESULT_gone)
+  end
+  changed(isTest)
+  return done
+end
+
+function OrderBook.setStatus(id, status)
+  local isTest = ns.TestMode.isTestOrder(ns.db, id)
+  local book = isTest and ns.TestMode or ns.Orders
+  book.setStatus(ns.db, id, status, GetServerTime())
+  changed(isTest)
 end
 
 function OrderBook.setChecked(id, checked)
@@ -89,9 +119,9 @@ local function createList(auction, vendor)
   if #atVendor > 0 then ns.print(L.SHOPPING_VENDOR:format(table.concat(atVendor, L.LIST_SEPARATOR))) end
 end
 
--- placedOrders : commandes passées de LiveData ; seules les cochées comptent
-function OrderBook.sendShopping(placedOrders)
-  local auction, vendor = ns.Orders.shoppingList(placedOrders, ns.AuctionPrices.isSoldByVendor)
+-- orders : commandes de LiveData à préparer. La liste précédente est remplacée.
+function OrderBook.sendShopping(orders)
+  local auction, vendor = ns.Orders.shoppingList(orders, ns.AuctionPrices.isSoldByVendor)
   local request = {}
   shoppingRequest = request
   local function try(left)
@@ -110,19 +140,22 @@ end
 ---------------------------------------------------------------------------
 -- Annonces
 ---------------------------------------------------------------------------
+local function describeNews(entry)
+  local order, item = entry.order, OrderBook.describe(entry.order)
+  if entry.status == "expired" then return L.ORDER_NEWS_expired:format(item) end
+  if entry.role == "late" then return L.ORDER_NEWS_late:format(order.to, item) end
+  return L["ORDER_NEWS_" .. entry.status]:format(entry.role == "client" and order.to or order.from, item)
+end
+
 -- Annonce ce qui a changé sur mes commandes, une seule fois. En combat, ce sera pour après.
 function OrderBook.announce()
   if InCombatLockdown() then return end
   local options, hasNewOrder = ns.db.options, false
   for _, source in ipairs(ns.TestMode.sources(ns.db)) do
     for _, entry in ipairs(ns.Orders.news(source, GetServerTime())) do
-      local order = entry.order
-      if options.notifyChat then
-        ns.print(L["ORDER_NEWS_" .. order.status]:format(entry.role == "client" and order.to or order.from,
-          OrderBook.describe(order)))
-      end
+      if options.notifyChat then ns.print(describeNews(entry)) end
       hasNewOrder = hasNewOrder or entry.role == "crafter"
-      ns.Orders.markTold(source, entry.id)
+      ns.Orders.markTold(source, entry.id, GetServerTime())
     end
   end
   if hasNewOrder and options.notifySound then PlaySound(SOUNDKIT.AUCTION_WINDOW_OPEN) end

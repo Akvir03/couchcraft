@@ -83,6 +83,22 @@ function Widgets.classColored(member)
   return C_ClassColor.GetClassColor(member.class):WrapTextInColorCode(member.name)
 end
 
+-- Ouvre la discussion avec ce joueur : il reste à écrire le message.
+function Widgets.whisper(name)
+  if ns.isDemo() then ns.notAvailable() else ChatFrameUtil.SendTell(name) end
+end
+
+-- Un texte coupé se lit en entier au survol. text : le texte d'un cadre ou d'une ligne
+function Widgets.showIfCut(frame, text)
+  frame:SetScript("OnEnter", function()
+    if not text:IsTruncated() then return end
+    GameTooltip:SetOwner(frame, "ANCHOR_CURSOR")
+    GameTooltip:SetText(text:GetText(), 1, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  frame:SetScript("OnLeave", GameTooltip_Hide)
+end
+
 function Widgets.setSeen(text, member)
   if member.online then
     text:SetText(L.ONLINE)
@@ -110,7 +126,7 @@ function Widgets.cost(copper, isPartial)
   return isPartial and L.AT_LEAST_PRICE:format(money) or money
 end
 
--- Plaque de titre, à cheval sur la bordure du haut
+-- Plaque de titre, à cheval sur la bordure du haut. Renvoie son texte.
 function Widgets.titlePlate(frame, title, width)
   local plate = CreateFrame("Frame", nil, frame)
   plate:SetSize(width, 30)
@@ -121,6 +137,7 @@ function Widgets.titlePlate(frame, title, width)
   local text = Widgets.text(plate, "title", "CENTER")
   text:SetPoint("CENTER")
   text:SetText(title)
+  return text
 end
 
 ---------------------------------------------------------------------------
@@ -152,6 +169,41 @@ function Widgets.button(parent, text, width, onClick)
     onClick(self)
   end)
   return button
+end
+
+-- Largeur du bouton d'après son texte
+function Widgets.fitButton(button, text)
+  button:SetText(text)
+  button:SetWidth(math.max(80, button:GetFontString():GetStringWidth() + 24))
+end
+
+-- Rangée de petits boutons dont un seul est choisi. entries : { value, text }… ; get(), set(value)
+function Widgets.filterBar(parent, entries, get, set)
+  local bar = CreateFrame("Frame", nil, parent)
+  bar:SetHeight(21)
+  local buttons, right = {}, 0
+  for index, entry in ipairs(entries) do
+    local button = CreateFrame("Button", nil, bar)
+    Widgets.itemBackground(button)
+    button.name = Widgets.text(button, "goldSmall", "CENTER")
+    button.name:SetPoint("CENTER")
+    button.name:SetText(entry.text)
+    local width = button.name:GetStringWidth() + 14
+    button:SetSize(width, 21)
+    button:SetPoint("LEFT", right, 0)
+    right = right + width + 3
+    button:SetScript("OnClick", function()
+      PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+      set(entry.value)
+    end)
+    buttons[index] = button
+  end
+  bar:SetWidth(right)
+
+  function bar:Update()
+    for index, entry in ipairs(entries) do Widgets.setItemSelected(buttons[index], entry.value == get()) end
+  end
+  return bar
 end
 
 function Widgets.setCheckboxText(check, label)
@@ -411,9 +463,10 @@ end
 -- options : height (nombre ou fonction(data)), create(row), update(row, data),
 --   spacing (écart entre les lignes), columns (en-têtes de gauche à droite : text, width,
 --   justify, onClick ; la première colonne prend la place restante),
---   columnsLeft et columnsRight (marges laissées libres de chaque côté des en-têtes)
+--   columnsLeft et columnsRight (marges laissées libres de chaque côté des en-têtes),
+--   plain (vrai : sans fond, pour une liste posée sur un panneau)
 function Widgets.list(parent, options)
-  local panel = Widgets.panel(parent)
+  local panel = options.plain and CreateFrame("Frame", nil, parent) or Widgets.panel(parent)
   local top = options.columns and -(HEADER_HEIGHT + 5) or -4
   local scrollBox = CreateFrame("Frame", nil, panel, "WowScrollBoxList")
   local scrollBar = CreateFrame("EventFrame", nil, panel, "WowTrimScrollBar")
@@ -443,20 +496,28 @@ function Widgets.list(parent, options)
     { topLeft, CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, 4) })
 
   -- En-têtes calés sur la zone de défilement, donc toujours alignés avec les lignes
-  if options.columns then
+  local headers = {}
+  for index, column in ipairs(options.columns or {}) do headers[index] = createHeader(panel, column) end
+
+  -- isShown(index) : colonnes à montrer. La première l'est toujours.
+  function panel:ShowColumns(isShown)
     local right = -(options.columnsRight or 0)
-    for index = #options.columns, 1, -1 do
-      local column = options.columns[index]
-      local header = createHeader(panel, column)
-      header:SetPoint("BOTTOMRIGHT", scrollBox, "TOPRIGHT", right, 3)
-      if index == 1 then
-        header:SetPoint("BOTTOMLEFT", scrollBox, "TOPLEFT", options.columnsLeft or 0, 3)
-      else
-        header:SetWidth(column.width - 2)
-        right = right - column.width
+    for index = #headers, 1, -1 do
+      local header, shown = headers[index], index == 1 or isShown(index)
+      header:SetShown(shown)
+      if shown then
+        header:ClearAllPoints()
+        header:SetPoint("BOTTOMRIGHT", scrollBox, "TOPRIGHT", right, 3)
+        if index == 1 then
+          header:SetPoint("BOTTOMLEFT", scrollBox, "TOPLEFT", options.columnsLeft or 0, 3)
+        else
+          header:SetWidth(options.columns[index].width - 2)
+          right = right - options.columns[index].width
+        end
       end
     end
   end
+  panel:ShowColumns(function() return true end)
 
   function panel:SetRows(rows)
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)

@@ -54,7 +54,7 @@ end
 ---------------------------------------------------------------------------
 local function rowHeight(data)
   if data.recipeID ~= expandedRecipe then return ROW_HEIGHT end
-  return ROW_HEIGHT + DETAIL_TOP + #data.crafters * CRAFTER_HEIGHT + DETAIL_BOTTOM
+  return ROW_HEIGHT + DETAIL_TOP + (#data.crafters + 1) * CRAFTER_HEIGHT + DETAIL_BOTTOM -- et « Demander à tous »
 end
 
 local function toggleRow(row)
@@ -64,12 +64,35 @@ local function toggleRow(row)
   ns.Window.refresh()
 end
 
-local function createCrafterLine(row, index)
-  local line = CreateFrame("Frame", nil, row)
-  line:SetHeight(CRAFTER_HEIGHT)
+-- index : place sous la recette
+local function placeLine(line, index)
   local top = -(ROW_HEIGHT + DETAIL_TOP + (index - 1) * CRAFTER_HEIGHT)
   line:SetPoint("TOPLEFT", 46, top)
   line:SetPoint("TOPRIGHT", -6, top)
+end
+
+-- crafter absent : à tous
+local function openOrder(data, crafter)
+  ns.OrderWindow.open(Tab.content, {
+    member = crafter and crafter.member, level = crafter and crafter.level,
+    recipeID = data.recipeID, recipe = data.recipe, name = data.name,
+  })
+end
+
+local function createEveryoneLine(row)
+  local line = CreateFrame("Frame", nil, row)
+  line:SetHeight(CRAFTER_HEIGHT)
+  local text = Widgets.text(line, "greySmall")
+  text:SetPoint("LEFT")
+  text:SetText(L.EVERYONE_WHO_CAN)
+  Widgets.button(line, L.ASK_ALL, 100, function() openOrder(row.data) end):SetPoint("RIGHT")
+  return line
+end
+
+local function createCrafterLine(row, index)
+  local line = CreateFrame("Frame", nil, row)
+  line:SetHeight(CRAFTER_HEIGHT)
+  placeLine(line, index)
   line.name = Widgets.text(line, "white")
   line.name:SetPoint("LEFT")
   line.name:SetWidth(170)
@@ -78,13 +101,7 @@ local function createCrafterLine(row, index)
   line.level:SetWidth(115)
   line.seen = Widgets.text(line, "whiteSmall")
   line.seen:SetPoint("LEFT", 300, 0)
-  line.order = Widgets.button(line, L.ORDER, 80, function()
-    local data = row.data
-    ns.OrderWindow.open(Tab.content, {
-      member = line.crafter.member, level = line.crafter.level,
-      recipeID = data.recipeID, recipe = data.recipe, name = data.name,
-    })
-  end)
+  line.order = Widgets.button(line, L.ORDER, 80, function() openOrder(row.data, line.crafter) end)
   line.order:SetPoint("RIGHT")
   return line
 end
@@ -115,7 +132,7 @@ local function createRecipeRow(row)
   row.detailTitle = Widgets.text(row, "goldSmall")
   row.detailTitle:SetPoint("TOPLEFT", 46, -(ROW_HEIGHT + 6))
   row.detailTitle:SetText(L.CAN_CRAFT)
-  row.lines = {}
+  row.lines, row.everyone = {}, createEveryoneLine(row)
   row:SetScript("OnClick", toggleRow)
 end
 
@@ -144,6 +161,8 @@ local function updateRecipeRow(row, data)
   row.arrow:SetExpanded(expanded)
   row.selected:SetShown(expanded)
   row.detailTitle:SetShown(expanded)
+  row.everyone:SetShown(expanded)
+  placeLine(row.everyone, #data.crafters + 1)
 
   local professionName = Items.professionName(data.recipe.skillLine)
   for index = 1, math.max(#row.lines, expanded and #data.crafters or 0) do
@@ -156,10 +175,11 @@ local function updateRecipeRow(row, data)
     line:SetShown(crafter and true or false)
     if crafter then
       line.crafter = crafter
-      line.name:SetText(Widgets.classColored(crafter.member))
+      local name = Widgets.classColored(crafter.member)
+      line.name:SetText(crafter.member.mine and L.YOU:format(name) or name)
       line.level:SetText(L.PROFESSION_LEVEL:format(professionName, crafter.level))
       Widgets.setSeen(line.seen, crafter.member)
-      line.order:SetShown(not crafter.member.mine)
+      line.order:SetShown(not crafter.member.isMe)
     end
   end
 end
