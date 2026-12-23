@@ -18,6 +18,7 @@ frame:SetScript("OnEvent", function(_, _, itemID, success)
   C_Timer.After(0.2, function()
     refreshPlanned = false
     ns.Window.refresh()
+    ns.MailPanel.refresh()
   end)
 end)
 

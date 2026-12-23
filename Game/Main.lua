@@ -27,6 +27,7 @@ function ns.refreshSoon()
     ns.OrderBook.announce()
     ns.loadData()
     ns.Window.refresh()
+    ns.MailPanel.refresh()
   end)
 end
 
@@ -66,6 +67,7 @@ function handlers.PLAYER_LOGIN()
   ns.Roster.start()
   ns.Scanner.start()
   ns.OrderBook.start()
+  ns.Mailbox.start()
 end
 
 local frame = CreateFrame("Frame")

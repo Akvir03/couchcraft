@@ -61,6 +61,7 @@ UI/MainWindow.lua
 UI/MinimapButton.lua
 UI/OrderWindow.lua
 UI/TestWindow.lua
+UI/MailPanel.lua
 UI/Tabs/Catalog.lua
 UI/Tabs/Professions.lua
 UI/Tabs/Orders.lua
