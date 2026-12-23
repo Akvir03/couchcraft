@@ -15,7 +15,7 @@ local TestMode = {}
 ns.TestMode = TestMode
 
 -- Empreinte de la phrase de déblocage. Sans empreinte, le mode ne peut pas être débloqué.
-TestMode.DIGEST = nil
+TestMode.DIGEST = "b809b551d5686d28e69707758f56c22b1f1f3bab2174ead988cf334031c7f804"
 TestMode.SALT, TestMode.ROUNDS = "CouchCraft test 1:", 2000
 
 TestMode.ACTIONS = {
