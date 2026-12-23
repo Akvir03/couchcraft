@@ -38,7 +38,8 @@ function OrderBook.place(fields)
   end
   local item = OrderBook.describe(fields)
   if fields.to then
-    ns.print((isTest and L.ORDER_RESULT_test or L.ORDER_RESULT_saved):format(fields.to, item))
+    local text = isTest and L.ORDER_RESULT_test or ns.db.ownOrders[id] and L.ORDER_RESULT_own or L.ORDER_RESULT_saved
+    ns.print(text:format(fields.to, item))
   else
     ns.print((isTest and L.ORDER_RESULT_openTest or L.ORDER_RESULT_open):format(item))
   end

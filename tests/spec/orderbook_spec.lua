@@ -130,6 +130,15 @@ describe("OrderBook", function()
     assert.same({}, chat)
   end)
 
+  it("dit qu'une commande à un autre de mes personnages reste sur ce PC", function()
+    ns.db.mine["Moi Deux"] = { scans = {} }
+    addCharacter("Moi Deux", GUILD)
+    assert.is_true(ns.OrderBook.place({ to = "Moi Deux", recipeID = TITANS, quantity = 1, matsBy = "client" }))
+    assert.is_true(next(ns.db.ownOrders) ~= nil and next(ns.db.orders) == nil)
+    assert.is_true(chat[1]:find("reste sur ce PC", 1, true) ~= nil)
+    assert.is_nil(chat[1]:find("synchro", 1, true))
+  end)
+
   describe("demande ouverte", function()
     local BO = "Bo Deux"
 

@@ -254,6 +254,7 @@ ns.L = {
 
   -- Commandes : messages
   ORDER_RESULT_saved = "Commande passée à %s : %s. Elle lui parviendra par la synchro, même après ta déconnexion.",
+  ORDER_RESULT_own = "Commande passée à %s : %s. Elle reste sur ce PC.",
   ORDER_RESULT_test = "Commande de test passée à %s : %s. Elle reste sur ce PC.",
   ORDER_RESULT_open = "Demande faite à tous : %s. Ceux qui connaissent la recette la verront dans leur onglet Commandes.",
   ORDER_RESULT_openTest = "Demande de test faite à tous : %s. Elle reste sur ce PC.",
