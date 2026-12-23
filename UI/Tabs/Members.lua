@@ -98,7 +98,7 @@ local function updateRow(row, member)
   row.noAddon:SetShown(professions == nil)
   row.selected:SetShown(expanded)
   row.recipes:SetShown(expanded)
-  row.whisper:SetShown(expanded and not member.mine)
+  row.whisper:SetShown(expanded and not member.mine and not member.isTest)
 
   for i, slot in ipairs(row.professions) do
     local profession = professions and professions[i]

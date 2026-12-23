@@ -130,6 +130,79 @@ describe("OrderBook", function()
     assert.same({}, chat)
   end)
 
+  describe("mode test", function()
+    local SMITH, CLIENT = "Test – Forgeron", "Test – Client"
+    local refreshes
+
+    before_each(function()
+      refreshes = 0
+      ns.refreshSoon = function() refreshes = refreshes + 1 end
+      ns.db.test = { active = true }
+      ns.TestMode.prepare(ns.db)
+    end)
+
+    local function order(to)
+      return ns.OrderBook.place({ to = to, recipeID = TITANS, quantity = 5, matsBy = "client" })
+    end
+    local function receive()
+      ns.TestMode.simulate(ns.db, "receive", ME, game.now, math.random)
+      return (next(ns.db.test.orders))
+    end
+
+    it("garde ici une commande passée à un personnage fictif", function()
+      assert.is_true(order(SMITH))
+      assert.same({}, ns.db.orders)
+      assert.is_true(next(ns.db.test.orders) ~= nil)
+      assert.is_true(chat[1]:find("reste sur ce PC", 1, true) ~= nil)
+      assert.is_nil(chat[1]:find("synchro", 1, true))
+      assert.equals(0, changes) -- la synchro n'est pas prévenue
+      assert.equals(1, refreshes)
+    end)
+
+    it("laisse partir une vraie commande", function()
+      assert.is_true(order(ANA))
+      assert.is_true(next(ns.db.orders) ~= nil)
+      assert.same({}, ns.db.test.orders)
+      assert.equals(1, changes)
+    end)
+
+    it("refuse un personnage fictif une fois désactivé", function()
+      ns.TestMode.setActive(ns.db, false)
+      assert.is_false(order(SMITH))
+      assert.same({}, ns.db.orders)
+      assert.same({}, ns.db.test.orders)
+    end)
+
+    it("change le statut et la coche d'une commande de test sans toucher aux vraies", function()
+      ns.db.recipes[TITANS].reagents = { { itemID = 501, quantity = 1 } }
+      local id = receive()
+      ns.OrderBook.setStatus(id, "accepted")
+      assert.equals("accepted", ns.db.test.orders[id].status)
+      assert.equals(0, changes)
+      ns.OrderBook.setChecked(id, true)
+      assert.is_true(ns.db.test.states[id].checked)
+      assert.same({}, ns.db.orderStates)
+    end)
+
+    it("annonce une commande de test comme une vraie, une seule fois", function()
+      ns.db.recipes[TITANS].reagents = { { itemID = 501, quantity = 1 } }
+      receive()
+      ns.OrderBook.announce()
+      ns.OrderBook.announce()
+      assert.equals(1, #chat)
+      assert.is_true(chat[1]:find("Nouvelle commande de " .. CLIENT, 1, true) ~= nil)
+      assert.equals(1, #sounds)
+    end)
+
+    it("n'annonce rien de ses données une fois désactivé", function()
+      ns.db.recipes[TITANS].reagents = { { itemID = 501, quantity = 1 } }
+      receive()
+      ns.TestMode.setActive(ns.db, false)
+      ns.OrderBook.announce()
+      assert.same({}, chat)
+    end)
+  end)
+
   describe("liste de courses", function()
     local HERB, VIAL = 501, 502
     local lists, accepted

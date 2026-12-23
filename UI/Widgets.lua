@@ -461,5 +461,9 @@ function Widgets.list(parent, options)
   function panel:SetRows(rows)
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
   end
+
+  function panel:ScrollToEnd()
+    scrollBox:ScrollToEnd(ScrollBoxConstants.NoScrollInterpolation)
+  end
   return panel
 end

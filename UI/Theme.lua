@@ -37,6 +37,7 @@ local STYLES = {
   plate = { "2d2211", "150e0c", "150e0c" },
   tab = { "0f0402", "1c0a04", "0f0402" },
   tabSelected = { "0e0603", "36110a", "0e0603" },
+  warning = { "5c100b", "300604", "b02a22" },
   red = { "9e1f18", "5e1206", "2a0402" },
   redHover = { "c02a20", "7c1a0c", "2a0402" },
   redPushed = { "5e1206", "7e160f", "2a0402" },

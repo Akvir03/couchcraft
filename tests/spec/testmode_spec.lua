@@ -99,6 +99,21 @@ describe("Mode test", function()
       assert.equals(hash("sel" .. hash("sel" .. "abc")), TestMode.digest("abc"))
     end)
 
+    it("suit /couch test, sans rien trahir avant le déblocage", function()
+      TestMode.DIGEST = TestMode.digest(PHRASE)
+      assert.is_false(TestMode.command(db, ""))
+      assert.is_false(TestMode.command(db, "autre phrase"))
+      assert.is_nil(db.test)
+      assert.is_true(TestMode.command(db, PHRASE))
+      assert.is_true(TestMode.isActive(db))
+      assert.is_true(TestMode.command(db, ""))
+      assert.is_false(TestMode.isActive(db))
+      assert.is_false(TestMode.command(db, "autre phrase"))
+      assert.is_false(TestMode.isActive(db))
+      assert.is_true(TestMode.command(db, ""))
+      assert.is_true(TestMode.isActive(db))
+    end)
+
     it("ne s'active pas sans déblocage", function()
       TestMode.setActive(db, true)
       assert.is_false(TestMode.isActive(db))
@@ -198,6 +213,31 @@ describe("Mode test", function()
     it("refuse un personnage fictif dans les vraies commandes", function()
       assert.is_nil((ns.Orders.place(db, { from = ME, to = ALCHEMIST, recipeID = FLASK, quantity = 1, matsBy = "client" }, now, random)))
       assert.same({}, db.orders)
+    end)
+
+    it("note aussi au journal ce que je fais moi-même", function()
+      local id = TestMode.place(db, { from = ME, to = SMITH, recipeID = BAR, quantity = 3, matsBy = "client" }, now, random)
+      assert.is_true(db.test.orders[id] ~= nil)
+      assert.same({ t = now, key = "new", who = ME, to = SMITH, recipeID = BAR, quantity = 3 }, last())
+      TestMode.setStatus(db, id, "cancelled", now)
+      assert.equals("cancelled", db.test.orders[id].status)
+      assert.same({ t = now, key = "cancelled", who = ME, recipeID = BAR, quantity = 3 }, last())
+      TestMode.setStatus(db, id, "accepted", now) -- impossible : rien à noter
+      assert.equals(2, #db.test.journal)
+
+      simulate("receive")
+      local received = db.test.journal[3]
+      for testId, order in pairs(db.test.orders) do
+        if order.from == CLIENT then TestMode.setStatus(db, testId, "accepted", now) end
+      end
+      assert.same({ t = now, key = "accepted", who = ME, recipeID = FLASK, quantity = received.quantity }, last())
+    end)
+
+    it("refuse de passer une commande impossible, sans la noter", function()
+      local id, reason = TestMode.place(db, { from = ME, to = SMITH, recipeID = BAR, quantity = 0, matsBy = "client" }, now, random)
+      assert.is_nil(id)
+      assert.equals("invalid", reason)
+      assert.same({}, db.test.journal)
     end)
 
     it("oublie les vieilles commandes et supporte des données abîmées", function()

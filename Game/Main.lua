@@ -112,6 +112,12 @@ end
 SLASH_COUCHCRAFT1 = "/couch"
 SLASH_COUCHCRAFT2 = "/couchcraft"
 SlashCmdList["COUCHCRAFT"] = function(text)
+  -- La phrase de déblocage garde ses majuscules et ses espaces.
+  local word, phrase = strtrim(text):match("^(%S+)%s*(.*)$")
+  if word and word:lower() == "test" and ns.TestMode.command(ns.db, phrase) then
+    ns.TestWindow.modeChanged()
+    return
+  end
   local wanted = strtrim(text):lower():gsub("%s+", " ")
   local code = wanted:match("^lier (.+)$")
   if code then

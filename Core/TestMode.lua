@@ -76,6 +76,14 @@ function TestMode.setActive(db, active)
   if db.test then db.test.active = active end
 end
 
+-- /couch test <text>. Renvoie faux si l'aide habituelle doit répondre : rien ne trahit le mode.
+function TestMode.command(db, text)
+  if text ~= "" then return TestMode.unlock(db, text) end
+  if not TestMode.isUnlocked(db) then return false end
+  TestMode.setActive(db, not TestMode.isActive(db))
+  return true
+end
+
 function TestMode.clear(db)
   db.test.orders, db.test.states, db.test.journal = {}, {}, {}
 end
@@ -149,9 +157,13 @@ function TestMode.view(db)
   }
 end
 
+function TestMode.isTestOrder(db, id)
+  return db.test ~= nil and db.test.orders[id] ~= nil
+end
+
 -- Données où se trouve cette commande : celles de test, ou les vraies
 function TestMode.source(db, id)
-  return db.test and db.test.orders[id] and TestMode.view(db) or db
+  return TestMode.isTestOrder(db, id) and TestMode.view(db) or db
 end
 
 -- Données à montrer : les vraies, et celles de test si le mode est activé
@@ -170,6 +182,25 @@ function TestMode.note(db, now, key, fields, order)
   local journal = db.test.journal
   journal[#journal + 1] = entry
   while #journal > MAX_JOURNAL do table.remove(journal, 1) end
+end
+
+---------------------------------------------------------------------------
+-- Ce que le joueur fait lui-même sur une commande de test, noté au journal
+---------------------------------------------------------------------------
+-- Mêmes paramètres et mêmes résultats que Orders.place et Orders.setStatus
+function TestMode.place(db, fields, now, random)
+  local id, reason = Orders.place(TestMode.view(db), fields, now, random)
+  if id then TestMode.note(db, now, "new", { who = fields.from, to = fields.to }, fields) end
+  return id, reason
+end
+
+function TestMode.setStatus(db, id, status, now)
+  local view = TestMode.view(db)
+  if not Orders.setStatus(view, id, status, now) then return false end
+  local order = view.orders[id]
+  local isClient = Orders.role(view, order) == "client"
+  TestMode.note(db, now, status, { who = isClient and order.from or order.to }, order)
+  return true
 end
 
 ---------------------------------------------------------------------------

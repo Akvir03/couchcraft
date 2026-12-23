@@ -2,7 +2,7 @@ local load = require("addon")
 
 -- Clés construites dans le code : L["STATUS_" .. x], ou données par leur nom.
 local PREFIXES = { "^STATUS_", "^REAGENTS_", "^SCAN_RESULT_", "^LINK_RESULT_", "^ORDER_RESULT_", "^ORDER_NEWS_",
-  "^PROVIDER_" }
+  "^PROVIDER_", "^TEST_ACTION_", "^TEST_LOG_", "^TEST_NONE_" }
 
 local function read(path)
   local file = assert(io.open(path, "rb"))
@@ -55,6 +55,20 @@ describe("Textes français", function()
     end
     for _, result in ipairs({ "saved", "same", "invalid", "optedOut", "notShared" }) do
       assert.is_true(rawget(texts, "LINK_RESULT_" .. result) ~= nil)
+    end
+  end)
+
+  it("a un texte pour chaque simulation et chaque ligne du journal de test", function()
+    local TestMode = load("Core/Orders.lua", "Core/TestMode.lua").TestMode
+    for _, action in ipairs(TestMode.ACTIONS) do
+      assert.is_true(rawget(texts, "TEST_ACTION_" .. action) ~= nil)
+    end
+    for _, action in ipairs({ "accept", "decline", "craft", "deliver", "components", "partial", "expire" }) do
+      assert.is_true(rawget(texts, "TEST_NONE_" .. action) ~= nil)
+    end
+    for _, key in ipairs({ "new", "open", "accepted", "declined", "crafted", "delivered", "cancelled", "sent", "received",
+      "race", "expired", "hidden", "noRecipe" }) do
+      assert.is_true(rawget(texts, "TEST_LOG_" .. key) ~= nil)
     end
   end)
 end)

@@ -86,7 +86,9 @@ function Window.isShown()
 end
 
 function Window.refresh()
+  ns.TestWindow.refresh()
   if not frame or not frame:IsShown() then return end
+  frame.testReminder:SetShown(ns.TestMode.isActive(ns.db))
   updateTabs()
   current.refresh()
 end
@@ -151,6 +153,8 @@ local function createFrame()
 
   ns.Widgets.titlePlate(frame, L.ADDON_NAME, 246)
   ns.Widgets.closeButton(frame, function() frame:Hide() end)
+  frame.testReminder = ns.TestWindow.createReminder(frame)
+  frame.testReminder:SetPoint("TOPRIGHT", -36, -10)
 
   frame.footerLeft = ns.Widgets.text(frame, "goldSmall")
   frame.footerLeft:SetPoint("BOTTOMLEFT", 15, 11)

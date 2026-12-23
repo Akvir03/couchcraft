@@ -213,6 +213,17 @@ local function createExternal(panel)
   end)
 end
 
+local function createTest(panel)
+  local function active() return ns.TestMode.isActive(ns.db) end
+  addCheckbox(panel, L.TEST_ENABLE, active, function(checked)
+    ns.TestMode.setActive(ns.db, checked)
+    ns.TestWindow.modeChanged()
+  end)
+  addHelp(panel, L.TEST_LOCAL)
+  addButton(panel, L.TEST_OPEN, 210, ns.TestWindow.open, active)
+end
+
+-- isShown (facultatif) : la rubrique est absente quand la fonction renvoie faux
 local SECTIONS = {
   { name = L.SECTION_SHARING, title = L.SHARING_TITLE, create = createSharing },
   { name = L.SECTION_NOTIFICATIONS, create = createNotifications },
@@ -220,6 +231,7 @@ local SECTIONS = {
   { name = L.SECTION_DATA, create = createData },
   { name = L.SECTION_PRIVACY, create = createPrivacy },
   { name = L.SECTION_EXTERNAL, create = createExternal },
+  { name = L.TEST_TITLE, create = createTest, isShown = function() return ns.TestMode.isUnlocked(ns.db) end },
 }
 
 ---------------------------------------------------------------------------
@@ -269,7 +281,7 @@ end
 function Tab.refresh()
   local rows = {}
   for index, section in ipairs(SECTIONS) do
-    rows[index] = { index = index, name = section.name }
+    if not section.isShown or section.isShown() then rows[#rows + 1] = { index = index, name = section.name } end
     section.panel:SetShown(index == selectedSection)
   end
   widgets.sections:SetRows(rows)
