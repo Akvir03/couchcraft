@@ -3,7 +3,7 @@
 ## Notes: Share your professions with your guild and communities.
 ## Notes-frFR: Partagez vos métiers avec votre guilde et vos communautés.
 ## Author: Akvir03
-## Version: 0.1.0
+## Version: 0.1.0-alpha.1
 ## IconTexture: Interface\AddOns\CouchCraft\Media\LogoSmall
 ## SavedVariables: CouchCraftDB
 ## OptionalDeps: Auctionator

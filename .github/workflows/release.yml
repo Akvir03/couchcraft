@@ -1,0 +1,42 @@
+# À chaque tag « v… » : tests, contrôle de la version, paquet, puis envoi à CurseForge.
+# Le mot du tag décide du type : « alpha », « beta », sinon version publique.
+name: Publication
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Installer LuaJIT
+        run: sudo apt-get update -q && sudo apt-get install -qy luajit
+
+      - name: Lancer les tests
+        run: luajit tests/run.lua
+
+      - name: Contrôler la version
+        run: luajit tests/check_release.lua "$GITHUB_REF_NAME"
+
+      # Sans jeton, l'outil suivant terminerait sans rien envoyer ni signaler d'erreur.
+      - name: Contrôler le jeton d'envoi
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: test -n "$CF_API_TOKEN" || { echo "::error::Le secret CF_API_TOKEN manque dans le dépôt."; exit 1; }
+
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          pandoc: false
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
