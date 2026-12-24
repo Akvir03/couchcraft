@@ -187,7 +187,7 @@ function Theme.medallion(parent, icon, size)
   disc(medallion, 0, WHITE, 1, "000000")
   disc(medallion, 1, WHITE, 2, Theme.BORDER)
   disc(medallion, 4, WHITE, 3, "000000")
-  disc(medallion, 5, icon, 4):SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  disc(medallion, 5, icon, 4)
   return medallion
 end
 

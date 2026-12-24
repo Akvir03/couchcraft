@@ -4,7 +4,7 @@
 ## Notes-frFR: Partagez vos métiers avec votre guilde et vos communautés.
 ## Author: Akvir03
 ## Version: 0.1.0
-## IconTexture: Interface\Icons\Trade_Alchemy
+## IconTexture: Interface\AddOns\CouchCraft\Media\LogoSmall
 ## SavedVariables: CouchCraftDB
 ## OptionalDeps: Auctionator
 ## X-License: MIT

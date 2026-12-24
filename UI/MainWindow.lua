@@ -147,7 +147,7 @@ local function createFrame()
   frame:SetClampedToScreen(true)
   Theme.window(frame)
 
-  local medallion = Theme.medallion(frame, "Interface\\Icons\\Trade_Alchemy", 56)
+  local medallion = Theme.medallion(frame, "Interface\\AddOns\\CouchCraft\\Media\\Logo", 56)
   medallion:SetPoint("CENTER", frame, "TOPLEFT", 12, -8)
   medallion:SetFrameLevel(frame:GetFrameLevel() + 20)
 
