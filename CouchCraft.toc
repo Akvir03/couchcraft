@@ -8,6 +8,7 @@
 ## SavedVariables: CouchCraftDB
 ## OptionalDeps: Auctionator
 ## X-License: MIT
+## X-Curse-Project-ID: 1899533
 
 Libs/LibStub/LibStub.lua
 Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
