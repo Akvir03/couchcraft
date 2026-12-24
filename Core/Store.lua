@@ -13,6 +13,7 @@ local DEFAULT_MINIMAP = { shown = true, angle = 215 } -- angle en degrés autour
 local DEFAULT_OPTIONS = {
   shareGuild = true,
   shareCommunities = {},
+  language = "auto", -- « auto » : comme le jeu ; sinon « frFR » ou « enUS »
   notifyChat = true,
   notifySound = true,
   mailDelivered = true, -- marquer livrée après l'envoi d'une livraison (panneau du courrier)

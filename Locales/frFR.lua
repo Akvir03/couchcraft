@@ -1,9 +1,13 @@
 -- Textes français : langue de référence de l'addon.
 local _, ns = ...
 
-ns.L = {
+ns.locales = ns.locales or {}
+ns.locales.frFR = {
   ADDON_NAME = "CouchCraft",
   LOADING = "Chargement…",
+  CHAT_LINE = "%s : %s",
+  ZERO_IS_MANY = false, -- « 0 recette »
+  DATE_DAY = "%d/%m",
 
   -- Commandes de discussion
   HELP_TOGGLE = "/couch : ouvrir ou fermer la fenêtre",
@@ -312,6 +316,12 @@ ns.L = {
   DISPLAY_SCALE = "Échelle de la fenêtre",
   SCALE_VALUE = "%d %%",
   DISPLAY_RESET = "Recentrer la fenêtre",
+  DISPLAY_LANGUAGE = "Langue",
+  LANGUAGE_auto = "Comme le jeu",
+  LANGUAGE_frFR = "Français",
+  LANGUAGE_enUS = "English",
+  DISPLAY_LANGUAGE_HELP = "Les noms d'objets, de recettes et de métiers restent dans la langue du jeu.",
+  DISPLAY_LANGUAGE_APPLY = "Appliquer (/reload)",
   DATA_CLEANUP = "Retirer les personnages non vus depuis",
   DAYS_VALUE = "%d jours",
   DATA_REMOVE_LEFT = "Retirer ceux qui ont quitté le groupe",
@@ -413,6 +423,3 @@ ns.L = {
   MAIL_SPLIT_FAILED = "Le jeu n'a pas séparé la pile. Fais-le à la main : Maj-clic sur la pile, prends %s, pose-les dans une case vide, puis clique de nouveau sur Préparer.",
   MAIL_PREPARE_FAILED = "Le courrier n'a pas pu être préparé. Réessaie dans un instant.",
 }
-
--- Une clé oubliée s'affiche telle quelle au lieu de provoquer une erreur.
-setmetatable(ns.L, { __index = function(_, key) return key end })

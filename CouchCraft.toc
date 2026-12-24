@@ -17,7 +17,9 @@ Libs/LibSerialize/LibSerialize.lua
 Libs/LibDeflate/LibDeflate.lua
 
 Locales/frFR.lua
+Locales/enUS.lua
 
+Core/Language.lua
 Core/Text.lua
 Core/Signature.lua
 Core/Profile.lua

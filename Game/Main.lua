@@ -8,7 +8,7 @@ local demo = false -- vrai : l'interface montre les données fictives
 local refreshPlanned = false
 
 function ns.print(text)
-  print(NORMAL_FONT_COLOR:WrapTextInColorCode(L.ADDON_NAME) .. " : " .. text)
+  print(L.CHAT_LINE:format(NORMAL_FONT_COLOR:WrapTextInColorCode(L.ADDON_NAME), text))
 end
 
 function ns.loadData()
@@ -55,6 +55,7 @@ function handlers.ADDON_LOADED(self, name)
   self:UnregisterEvent("ADDON_LOADED")
   CouchCraftDB = ns.Store.prepare(CouchCraftDB, GetServerTime())
   ns.db = CouchCraftDB
+  ns.Language.use(ns.db.options.language, GetLocale())
   ns.MinimapButton.setShown(ns.db.minimap.shown)
 end
 
@@ -78,7 +79,7 @@ frame:SetScript("OnEvent", function(self, event, ...) handlers[event](self, ...)
 -- Commandes
 ---------------------------------------------------------------------------
 local function formatDate(at)
-  return date("%d/%m %H:%M:%S", at)
+  return ns.Text.day(L, date("*t", at)) .. date(" %H:%M:%S", at)
 end
 
 local function printLines(lines)
@@ -111,6 +112,8 @@ if ns.createFakeData then
   end
 end
 
+commands["groups"] = commands["groupes"]
+
 SLASH_COUCHCRAFT1 = "/couch"
 SLASH_COUCHCRAFT2 = "/couchcraft"
 SlashCmdList["COUCHCRAFT"] = function(text)
@@ -121,7 +124,7 @@ SlashCmdList["COUCHCRAFT"] = function(text)
     return
   end
   local wanted = strtrim(text):lower():gsub("%s+", " ")
-  local code = wanted:match("^lier (.+)$")
+  local code = wanted:match("^lier (.+)$") or wanted:match("^link (.+)$")
   if code then
     ns.requestLink(code)
     return

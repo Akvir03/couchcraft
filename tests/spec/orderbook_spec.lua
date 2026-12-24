@@ -24,8 +24,9 @@ describe("OrderBook", function()
 
   before_each(function()
     game = newGame()
-    ns = load("Locales/frFR.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua",
+    ns = load("Locales/frFR.lua", "Core/Language.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua",
       "Core/OrderLog.lua", "Core/Orders.lua", "Core/TestMode.lua", "Game/OrderBook.lua")
+    ns.Language.use("frFR")
     ns.db, ns.me = ns.Store.prepare(nil, game.now), ME
     ns.db.mine[ME] = { scans = {} }
     addCharacter(ME, GUILD)

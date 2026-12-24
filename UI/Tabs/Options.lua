@@ -147,6 +147,27 @@ local function createDisplay(panel)
     ns.Window.resetPosition()
     ns.Window.refresh()
   end)
+
+  -- Les textes déjà affichés ne changent qu'au rechargement.
+  panel.offset = panel.offset - 22
+  addDropdown(panel, L.DISPLAY_LANGUAGE, 150, {
+    values = function()
+      local values = {}
+      for _, language in ipairs({ ns.Language.AUTO, "frFR", "enUS" }) do
+        values[#values + 1] = { value = language, text = L["LANGUAGE_" .. language] }
+      end
+      return values
+    end,
+    get = function() return ns.db.options.language end,
+    set = function(language)
+      ns.db.options.language = language
+      ns.Window.refresh()
+    end,
+  })
+  addHelp(panel, L.DISPLAY_LANGUAGE_HELP)
+  addButton(panel, L.DISPLAY_LANGUAGE_APPLY, 170, function() C_UI.Reload() end, function()
+    return ns.Language.resolve(ns.db.options.language, GetLocale()) ~= ns.Language.current
+  end)
 end
 
 local function createData(panel)
@@ -223,15 +244,16 @@ local function createTest(panel)
   addButton(panel, L.TEST_OPEN, 210, ns.TestWindow.open, active)
 end
 
+-- name et title : clés des textes, car la langue n'est pas encore connue ici.
 -- isShown (facultatif) : la rubrique est absente quand la fonction renvoie faux
 local SECTIONS = {
-  { name = L.SECTION_SHARING, title = L.SHARING_TITLE, create = createSharing },
-  { name = L.SECTION_NOTIFICATIONS, create = createNotifications },
-  { name = L.SECTION_DISPLAY, create = createDisplay },
-  { name = L.SECTION_DATA, create = createData },
-  { name = L.SECTION_PRIVACY, create = createPrivacy },
-  { name = L.SECTION_EXTERNAL, create = createExternal },
-  { name = L.TEST_TITLE, create = createTest, isShown = function() return ns.TestMode.isUnlocked(ns.db) end },
+  { name = "SECTION_SHARING", title = "SHARING_TITLE", create = createSharing },
+  { name = "SECTION_NOTIFICATIONS", create = createNotifications },
+  { name = "SECTION_DISPLAY", create = createDisplay },
+  { name = "SECTION_DATA", create = createData },
+  { name = "SECTION_PRIVACY", create = createPrivacy },
+  { name = "SECTION_EXTERNAL", create = createExternal },
+  { name = "TEST_TITLE", create = createTest, isShown = function() return ns.TestMode.isUnlocked(ns.db) end },
 }
 
 ---------------------------------------------------------------------------
@@ -264,7 +286,7 @@ function Tab.create(parent)
   content:SetPoint("TOPLEFT", widgets.sections, "TOPRIGHT", 8, 0)
   content:SetPoint("BOTTOMRIGHT", -12, 30)
   for _, section in ipairs(SECTIONS) do
-    section.panel = newPanel(content, section.title or section.name)
+    section.panel = newPanel(content, L[section.title or section.name])
     section.create(section.panel)
   end
 
@@ -281,7 +303,7 @@ end
 function Tab.refresh()
   local rows = {}
   for index, section in ipairs(SECTIONS) do
-    if not section.isShown or section.isShown() then rows[#rows + 1] = { index = index, name = section.name } end
+    if not section.isShown or section.isShown() then rows[#rows + 1] = { index = index, name = L[section.name] } end
     section.panel:SetShown(index == selectedSection)
   end
   widgets.sections:SetRows(rows)

@@ -29,6 +29,10 @@ local LOG_COLORS = {
   sent = GOLD, received = GREEN, declined = RED, abandoned = RED, cancelled = GREY, expired = GREY, alsoClaimed = GREY,
 }
 
+local function formatDay(at)
+  return ns.Text.day(L, date("*t", at))
+end
+
 function Tab.title()
   local waiting = OrderList.countWaiting(ns.data.orders)
   return waiting > 0 and L.TAB_ORDERS_COUNT:format(waiting) or L.TAB_ORDERS
@@ -143,7 +147,7 @@ local function describeTerms(order)
   if order.isTest then table.insert(parts, 1, L.TEST_ORDER) end
   if order.note then parts[#parts + 1] = L.ORDER_NOTE:format(order.note) end
   parts[#parts + 1] = (order.isOpen and L.ORDER_OPENED_AT or L.ORDER_PLACED_AT)
-    :format(date("%d/%m", order.createdAt), date("%H:%M", order.createdAt))
+    :format(formatDay(order.createdAt), date("%H:%M", order.createdAt))
   return table.concat(parts, L.SEPARATOR)
 end
 
@@ -155,7 +159,7 @@ end
 
 local function describeLog(line)
   local key, items = line.key, line.items and describeItems(line.items)
-  if key == "wait_taker" then return L.LOG_wait_taker:format(date("%d/%m", line.at), date("%H:%M", line.at)) end
+  if key == "wait_taker" then return L.LOG_wait_taker:format(formatDay(line.at), date("%H:%M", line.at)) end
   if key:find("_me$") then return L["LOG_" .. key]:format(items or "") end
   if line.isPending then return L.LOG_sentPending:format(line.who, items) end
   if not line.who then return L["LOG_" .. (key == "delivered" and "deliveredUnknown" or key)] end
@@ -445,7 +449,7 @@ local function createLog(parent)
       row.text:SetPoint("TOPLEFT", TIME_WIDTH, -2)
     end,
     update = function(row, line)
-      row.time:SetText(line.t and date("%d/%m %H:%M", line.t) or L.LOG_WAITING)
+      row.time:SetText(line.t and formatDay(line.t) .. date(" %H:%M", line.t) or L.LOG_WAITING)
       row.text:SetWidth(detail.measure:GetWidth())
       row.text:SetText(line.text)
       row.text:SetTextColor(unpack(line.t and (LOG_COLORS[line.key] or WHITE) or ORANGE))

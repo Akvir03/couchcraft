@@ -51,9 +51,10 @@ describe("Boîte aux lettres", function()
   before_each(function()
     game = newGame()
     mail = newMailbox(game)
-    ns = load("Locales/frFR.lua", "Core/Text.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua",
+    ns = load("Locales/frFR.lua", "Core/Language.lua", "Core/Text.lua", "Core/Signature.lua", "Core/Profile.lua", "Core/Merge.lua", "Core/Store.lua",
       "Core/OrderLog.lua", "Core/Orders.lua", "Core/OrderList.lua", "Core/Parcels.lua", "Core/TestMode.lua",
       "Game/OrderBook.lua", "Game/Mailbox.lua")
+    ns.Language.use("frFR")
     ns.db, ns.me, seed = ns.Store.prepare(nil, game.now), ME, 0
     ns.db.mine[ME], ns.db.mine[ALT] = { scans = {} }, { scans = {} }
     ns.Store.saveRecipe(ns.db, FLASK, { itemID = TITANS, skillLineID = 171,

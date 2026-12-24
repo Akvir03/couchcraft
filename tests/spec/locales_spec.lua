@@ -1,7 +1,7 @@
 local load = require("addon")
 
 -- Clés construites dans le code : L["STATUS_" .. x], ou données par leur nom.
-local PREFIXES = { "^STATUS_%l", "^FILTER_", "^STAGE_", "^ROLE_", "^STEP_", "^PROVIDED_", "^LOG_%l", "^SCAN_RESULT_", "^LINK_RESULT_", "^ORDER_RESULT_", "^ORDER_NEWS_",
+local PREFIXES = { "^LANGUAGE_", "^STATUS_%l", "^FILTER_", "^STAGE_", "^ROLE_", "^STEP_", "^PROVIDED_", "^LOG_%l", "^SCAN_RESULT_", "^LINK_RESULT_", "^ORDER_RESULT_", "^ORDER_NEWS_",
   "^PROVIDER_", "^MAIL_TO_", "^MAIL_BODY_%l", "^TEST_ACTION_", "^TEST_LOG_", "^TEST_NONE_" }
 
 local function read(path)
@@ -21,7 +21,7 @@ local function sources()
 end
 
 describe("Textes français", function()
-  local texts, used, code = load("Locales/frFR.lua").L, {}, {}
+  local texts, used, code = load("Locales/frFR.lua").locales.frFR, {}, {}
   for _, path in ipairs(sources()) do
     if not path:match("^Locales/") then
       local content = read(path)
@@ -94,5 +94,83 @@ describe("Textes français", function()
       "race", "expired", "hidden", "noRecipe" }) do
       assert.is_true(rawget(texts, "TEST_LOG_" .. key) ~= nil)
     end
+  end)
+end)
+
+describe("Textes anglais", function()
+  local french, english = load("Locales/frFR.lua").locales.frFR, load("Locales/enUS.lua").locales.enUS
+
+  -- Mots identiques dans les deux langues
+  local SAME = {
+    ADDON_NAME = true, ZERO_IS_MANY = true, DEBUG_FORMAT = true, LEVEL_VALUE = true, PROFESSION_LEVEL = true, ORDER_ITEM = true,
+    LOG_ITEM = true, UNKNOWN_PRICE = true, SEPARATOR = true, CHAT_SEPARATOR = true, LIST_SEPARATOR = true, UNKNOWN_MARK = true,
+    SECTION_NOTIFICATIONS = true, TAB_OPTIONS = true, VERSION = true, TEST_CRAFTER = true, ORDER_CLIENT = true,
+    LANGUAGE_frFR = true, LANGUAGE_enUS = true, ORDER_NOTE_LABEL = true,
+  }
+
+  local function formats(text)
+    local list = {}
+    for one in text:gsub("%%%%", ""):gmatch("%%[%d.]*%a") do list[#list + 1] = one end
+    return list
+  end
+
+  it("a les mêmes clés que le français", function()
+    local different = {}
+    for key, text in pairs(french) do if type(english[key]) ~= type(text) then different[#different + 1] = key end end
+    for key in pairs(english) do if french[key] == nil then different[#different + 1] = key end end
+    assert.same({}, different)
+  end)
+
+  it("a les mêmes valeurs à remplir, dans le même ordre", function()
+    local different = {}
+    for key, text in pairs(french) do
+      if type(text) == "string" and key ~= "DATE_DAY" then
+        local a, b = formats(text), formats(english[key])
+        if table.concat(a, " ") ~= table.concat(b, " ") then different[#different + 1] = key end
+      end
+    end
+    assert.same({}, different)
+  end)
+
+  it("n'a pas de texte resté en français", function()
+    local left = {}
+    for key, text in pairs(english) do
+      if type(text) == "string" and key ~= "LANGUAGE_frFR" then
+        local isFrench = text:find(" [:;!?]") ~= nil
+        for _, letter in ipairs({ "é", "è", "ê", "à", "ç", "ù", "û", "ô", "î", "œ", "É", "À", "«", "»" }) do
+          isFrench = isFrench or text:find(letter, 1, true) ~= nil
+        end
+        if isFrench or (text == french[key] and not SAME[key]) then left[#left + 1] = key end
+      end
+    end
+    assert.same({}, left)
+  end)
+
+  it("a douze mois dans chaque langue", function()
+    assert.same({ 12, 12 }, { #french.MONTHS, #english.MONTHS })
+  end)
+end)
+
+-- La langue choisie n'est connue qu'après le chargement : un texte lu avant resterait vide.
+describe("Chargement des fichiers", function()
+  local anything = {}
+  setmetatable(anything, {
+    __index = function() return anything end, __call = function() return anything end, __newindex = function() end,
+    __add = function() return 1 end, __sub = function() return 1 end, __mul = function() return 1 end, __div = function() return 1 end,
+    __unm = function() return 1 end, __concat = function() return "" end,
+  })
+
+  it("aucun fichier ne lit un texte avant que la langue soit choisie", function()
+    local early, current = {}, nil
+    local L = setmetatable({}, { __index = function(_, key) early[#early + 1] = current .. " : " .. tostring(key) return "" end })
+    local ns = setmetatable({}, { __index = function(_, key) return key == "L" and L or anything end })
+    local env = setmetatable({}, { __index = function(_, key) if _G[key] ~= nil then return _G[key] end return anything end })
+    for _, path in ipairs(sources()) do
+      if path:match("^UI/") or path:match("^Game/") then
+        current = path
+        setfenv(assert(loadfile(path)), env)("CouchCraft", ns)
+      end
+    end
+    assert.same({}, early)
   end)
 end)

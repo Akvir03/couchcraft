@@ -26,9 +26,10 @@ function Text.contains(text, search)
   return Text.normalize(text):find(Text.normalize(search), 1, true) ~= nil
 end
 
--- Accord simple : count(3, L.RECIPES_ONE, L.RECIPES_MANY)
+-- Accord simple : count(3, L.RECIPES_ONE, L.RECIPES_MANY). « 0 recette », mais « 0 recipes ».
 function Text.count(number, one, many)
-  return (number > 1 and many or one):format(number)
+  local isMany = number > 1 or (number == 0 and ns.L.ZERO_IS_MANY)
+  return (isMany and many or one):format(number)
 end
 
 function Text.ago(L, now, timestamp)
@@ -41,7 +42,14 @@ function Text.ago(L, now, timestamp)
   return L.AGO_DAYS:format(math.floor(elapsed / DAY))
 end
 
--- parts : résultat de date("*t", timestamp)
+-- Jour court, « 23/12 » ou « 23 Dec ». parts : résultat de date("*t", timestamp).
+-- Le nom du mois vient de nos textes : celui du jeu suit la langue de Windows.
+function Text.day(L, parts)
+  return (L.DATE_DAY:gsub("%%(%a)", {
+    d = ("%02d"):format(parts.day), m = ("%02d"):format(parts.month), b = L.MONTHS[parts.month],
+  }))
+end
+
 function Text.priceDate(L, parts)
   return L.PRICE_DATE:format(parts.day, L.MONTHS[parts.month], parts.hour, parts.min)
 end
